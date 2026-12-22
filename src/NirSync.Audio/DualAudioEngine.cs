@@ -1,0 +1,431 @@
+using System.Runtime.InteropServices;
+using NAudio.CoreAudioApi;
+using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
+using NirSync.Core.Interfaces;
+using NirSync.Core.Models;
+
+namespace NirSync.Audio;
+
+/// <summary>
+/// Captures one Windows audio source (loopback or virtual cable capture) and streams
+/// synchronized copies to two output devices with independent delay, volume, mute, balance,
+/// soft limiting, resampling, and live telemetry.
+/// </summary>
+public sealed class DualAudioEngine : IAudioEngine
+{
+    private readonly object _lifecycleLock = new();
+    private WasapiCapture? _capture;
+    private OutputBranch? _branchA;
+    private OutputBranch? _branchB;
+    private Timer? _telemetryTimer;
+    private MMDeviceEnumerator? _enumerator;
+    private int _captureSampleRate = 48000;
+    private int _bufferLatencyMs = 60;
+    private float[] _captureScratch = [];
+    private float[] _stereoScratch = [];
+    private bool _disposed;
+
+    private double _delayAMs;
+    private double _delayBMs;
+    private float _volumeA = 1.0f;
+    private float _volumeB = 1.0f;
+    private bool _mutedA;
+    private bool _mutedB;
+    private float _balanceA;
+    private float _balanceB;
+
+    public bool IsRunning { get; private set; }
+
+    public double DelayAMs
+    {
+        get => _delayAMs;
+        set
+        {
+            _delayAMs = Math.Clamp(value, 0, 1500);
+            if (_branchA is not null) _branchA.DelayLine.DelayMs = _delayAMs;
+        }
+    }
+
+    public double DelayBMs
+    {
+        get => _delayBMs;
+        set
+        {
+            _delayBMs = Math.Clamp(value, 0, 1500);
+            if (_branchB is not null) _branchB.DelayLine.DelayMs = _delayBMs;
+        }
+    }
+
+    public float VolumeA
+    {
+        get => _volumeA;
+        set { _volumeA = Math.Clamp(value, 0f, 1.5f); if (_branchA is not null) _branchA.Volume = _volumeA; }
+    }
+
+    public float VolumeB
+    {
+        get => _volumeB;
+        set { _volumeB = Math.Clamp(value, 0f, 1.5f); if (_branchB is not null) _branchB.Volume = _volumeB; }
+    }
+
+    public bool MutedA
+    {
+        get => _mutedA;
+        set { _mutedA = value; if (_branchA is not null) _branchA.Muted = _mutedA; }
+    }
+
+    public bool MutedB
+    {
+        get => _mutedB;
+        set { _mutedB = value; if (_branchB is not null) _branchB.Muted = _mutedB; }
+    }
+
+    public float BalanceA
+    {
+        get => _balanceA;
+        set { _balanceA = Math.Clamp(value, -1f, 1f); if (_branchA is not null) _branchA.Balance = _balanceA; }
+    }
+
+    public float BalanceB
+    {
+        get => _balanceB;
+        set { _balanceB = Math.Clamp(value, -1f, 1f); if (_branchB is not null) _branchB.Balance = _balanceB; }
+    }
+
+    public event EventHandler<AudioTelemetry>? TelemetryUpdated;
+    public event EventHandler<string>? StatusChanged;
+    public event EventHandler<string>? DeviceLost;
+
+    public void Start(string captureDeviceId, string deviceAId, string deviceBId, bool useLoopbackCapture = true, int bufferLatencyMs = 60)
+    {
+        lock (_lifecycleLock)
+        {
+            StopInternal();
+
+            if (string.Equals(deviceAId, deviceBId, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Earpiece A and Earpiece B must be two different output devices.");
+
+            _bufferLatencyMs = Math.Clamp(bufferLatencyMs, 20, 200);
+            _enumerator = new MMDeviceEnumerator();
+
+            try
+            {
+                var captureDevice = _enumerator.GetDevice(captureDeviceId);
+                var devA = _enumerator.GetDevice(deviceAId);
+                var devB = _enumerator.GetDevice(deviceBId);
+
+                _capture = useLoopbackCapture
+                    ? new WasapiLoopbackCapture(captureDevice)
+                    : new WasapiCapture(captureDevice);
+
+                var srcFormat = _capture.WaveFormat;
+                _captureSampleRate = srcFormat.SampleRate;
+
+                _branchA = new OutputBranch("Earpiece A", devA, _captureSampleRate, _bufferLatencyMs)
+                {
+                    Volume = _volumeA,
+                    Muted = _mutedA,
+                    Balance = _balanceA
+                };
+                _branchA.DelayLine.DelayMs = _delayAMs;
+
+                _branchB = new OutputBranch("Earpiece B", devB, _captureSampleRate, _bufferLatencyMs)
+                {
+                    Volume = _volumeB,
+                    Muted = _mutedB,
+                    Balance = _balanceB
+                };
+                _branchB.DelayLine.DelayMs = _delayBMs;
+
+                _branchA.PlaybackStopped += (_, args) => HandleBranchStopped("Earpiece A", args);
+                _branchB.PlaybackStopped += (_, args) => HandleBranchStopped("Earpiece B", args);
+
+                _capture.DataAvailable += OnCaptureDataAvailable;
+                _capture.RecordingStopped += (_, args) =>
+                {
+                    if (args.Exception is not null && IsRunning)
+                        DeviceLost?.Invoke(this, $"Capture device stopped: {args.Exception.Message}");
+                };
+
+                _branchA.Start();
+                _branchB.Start();
+                _capture.StartRecording();
+
+                _telemetryTimer = new Timer(EmitTelemetry, null, 50, 50);
+                IsRunning = true;
+                StatusChanged?.Invoke(this, $"Streaming live ({_captureSampleRate} Hz, {_bufferLatencyMs} ms buffer).");
+            }
+            catch
+            {
+                StopInternal();
+                throw;
+            }
+        }
+    }
+
+    public void Stop()
+    {
+        lock (_lifecycleLock)
+        {
+            if (!IsRunning) return;
+            StopInternal();
+            StatusChanged?.Invoke(this, "Stopped.");
+        }
+    }
+
+    private void OnCaptureDataAvailable(object? sender, WaveInEventArgs e)
+    {
+        if (e.BytesRecorded <= 0 || _capture is null) return;
+
+        var format = _capture.WaveFormat;
+        var floatCount = ConvertToFloat(e.Buffer, e.BytesRecorded, format, ref _captureScratch);
+        if (floatCount <= 0) return;
+
+        var channels = Math.Max(1, format.Channels);
+        var frames = floatCount / channels;
+        var stereoCount = frames * 2;
+        if (_stereoScratch.Length < stereoCount)
+            _stereoScratch = new float[stereoCount];
+
+        // Downmix/upmix source cleanly to interleaved stereo
+        if (channels == 1)
+        {
+            for (var i = 0; i < frames; i++)
+            {
+                var s = _captureScratch[i];
+                _stereoScratch[i * 2] = s;
+                _stereoScratch[i * 2 + 1] = s;
+            }
+        }
+        else if (channels == 2)
+        {
+            Array.Copy(_captureScratch, _stereoScratch, stereoCount);
+        }
+        else
+        {
+            for (var i = 0; i < frames; i++)
+            {
+                _stereoScratch[i * 2] = _captureScratch[i * channels];
+                _stereoScratch[i * 2 + 1] = _captureScratch[i * channels + 1];
+            }
+        }
+
+        var span = _stereoScratch.AsSpan(0, stereoCount);
+        _branchA?.RingBuffer.Write(span);
+        _branchB?.RingBuffer.Write(span);
+    }
+
+    private static int ConvertToFloat(byte[] buffer, int bytesRecorded, WaveFormat format, ref float[] target)
+    {
+        if (format.Encoding == WaveFormatEncoding.IeeeFloat && format.BitsPerSample == 32)
+        {
+            var count = bytesRecorded / 4;
+            if (target.Length < count) target = new float[count];
+            Buffer.BlockCopy(buffer, 0, target, 0, count * 4);
+            return count;
+        }
+
+        if (format.Encoding == WaveFormatEncoding.Pcm && format.BitsPerSample == 16)
+        {
+            var count = bytesRecorded / 2;
+            if (target.Length < count) target = new float[count];
+            var shorts = MemoryMarshal.Cast<byte, short>(buffer.AsSpan(0, count * 2));
+            for (var i = 0; i < count; i++)
+                target[i] = shorts[i] / 32768f;
+            return count;
+        }
+
+        if (format.Encoding == WaveFormatEncoding.Pcm && format.BitsPerSample == 32)
+        {
+            var count = bytesRecorded / 4;
+            if (target.Length < count) target = new float[count];
+            var ints = MemoryMarshal.Cast<byte, int>(buffer.AsSpan(0, count * 4));
+            for (var i = 0; i < count; i++)
+                target[i] = ints[i] / 2147483648f;
+            return count;
+        }
+
+        if (format.Encoding == WaveFormatEncoding.Pcm && format.BitsPerSample == 24)
+        {
+            var count = bytesRecorded / 3;
+            if (target.Length < count) target = new float[count];
+            for (var i = 0; i < count; i++)
+            {
+                var idx = i * 3;
+                var val = (buffer[idx + 2] << 24 | buffer[idx + 1] << 16 | buffer[idx] << 8) >> 8;
+                target[i] = val / 8388608f;
+            }
+            return count;
+        }
+
+        return 0;
+    }
+
+    private void HandleBranchStopped(string label, StoppedEventArgs args)
+    {
+        if (args.Exception is not null && IsRunning)
+            DeviceLost?.Invoke(this, $"{label} disconnected: {args.Exception.Message}");
+    }
+
+    private void EmitTelemetry(object? state)
+    {
+        if (!IsRunning || _branchA is null || _branchB is null) return;
+
+        var addedLatency = _bufferLatencyMs + Math.Max(_delayAMs, _delayBMs);
+        TelemetryUpdated?.Invoke(this, new AudioTelemetry(
+            PeakA: _branchA.ConsumePeak(),
+            PeakB: _branchB.ConsumePeak(),
+            RmsA: _branchA.ConsumeRms(),
+            RmsB: _branchB.ConsumeRms(),
+            TotalAddedLatencyMs: addedLatency,
+            BufferFillPercentA: _branchA.RingBuffer.FillPercent,
+            BufferFillPercentB: _branchB.RingBuffer.FillPercent,
+            UnderrunsA: _branchA.RingBuffer.Underruns,
+            UnderrunsB: _branchB.RingBuffer.Underruns));
+    }
+
+    private void StopInternal()
+    {
+        IsRunning = false;
+
+        _telemetryTimer?.Dispose();
+        _telemetryTimer = null;
+
+        if (_capture is not null)
+        {
+            _capture.DataAvailable -= OnCaptureDataAvailable;
+            try { _capture.StopRecording(); } catch { }
+            _capture.Dispose();
+            _capture = null;
+        }
+
+        _branchA?.Dispose();
+        _branchA = null;
+
+        _branchB?.Dispose();
+        _branchB = null;
+
+        _enumerator?.Dispose();
+        _enumerator = null;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        lock (_lifecycleLock)
+        {
+            StopInternal();
+        }
+    }
+
+    private sealed class OutputBranch : IDisposable
+    {
+        private readonly WasapiOut _output;
+        private readonly BranchSampleProvider _sampleProvider;
+
+        public LockFreeRingBuffer RingBuffer { get; }
+        public DelayLineBuffer DelayLine { get; }
+
+        public float Volume { get => _sampleProvider.Volume; set => _sampleProvider.Volume = value; }
+        public bool Muted { get => _sampleProvider.Muted; set => _sampleProvider.Muted = value; }
+        public float Balance { get => _sampleProvider.Balance; set => _sampleProvider.Balance = value; }
+
+        public event EventHandler<StoppedEventArgs>? PlaybackStopped;
+
+        public OutputBranch(string label, MMDevice device, int sourceSampleRate, int latencyMs)
+        {
+            // Keep ~600 ms of safety headroom in the ring buffer
+            var ringSamples = Math.Max(48000, sourceSampleRate * 2 * 600 / 1000);
+            RingBuffer = new LockFreeRingBuffer(ringSamples);
+            DelayLine = new DelayLineBuffer(sourceSampleRate, 2, maxDelayMs: 1500.0);
+
+            _sampleProvider = new BranchSampleProvider(sourceSampleRate, RingBuffer, DelayLine);
+            ISampleProvider pipeline = _sampleProvider;
+
+            var targetRate = sourceSampleRate;
+            try { targetRate = device.AudioClient.MixFormat.SampleRate; } catch { }
+
+            if (targetRate != sourceSampleRate && targetRate > 0)
+            {
+                pipeline = new WdlResamplingSampleProvider(pipeline, targetRate);
+            }
+
+            _output = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: true, latency: latencyMs);
+            _output.PlaybackStopped += (s, e) => PlaybackStopped?.Invoke(s, e);
+            _output.Init(pipeline);
+        }
+
+        public void Start() => _output.Play();
+        public float ConsumePeak() => _sampleProvider.ConsumePeak();
+        public float ConsumeRms() => _sampleProvider.ConsumeRms();
+
+        public void Dispose()
+        {
+            try { _output.Stop(); } catch { }
+            _output.Dispose();
+        }
+    }
+
+    private sealed class BranchSampleProvider : ISampleProvider
+    {
+        private readonly LockFreeRingBuffer _ring;
+        private readonly DelayLineBuffer _delay;
+        private float _peak;
+        private float _rms;
+
+        public WaveFormat WaveFormat { get; }
+        public float Volume { get; set; } = 1.0f;
+        public bool Muted { get; set; }
+        public float Balance { get; set; }
+
+        public BranchSampleProvider(int sampleRate, LockFreeRingBuffer ring, DelayLineBuffer delay)
+        {
+            WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 2);
+            _ring = ring;
+            _delay = delay;
+        }
+
+        public float ConsumePeak() => Interlocked.Exchange(ref _peak, 0f);
+        public float ConsumeRms() => Volatile.Read(ref _rms);
+
+        public int Read(float[] buffer, int offset, int count)
+        {
+            var span = buffer.AsSpan(offset, count);
+            _ring.Read(span);
+            _delay.ProcessInPlace(span, count);
+
+            var gain = Muted ? 0f : Volume;
+            var leftGain = gain * (Balance > 0f ? 1f - Balance : 1f);
+            var rightGain = gain * (Balance < 0f ? 1f + Balance : 1f);
+
+            float peak = 0f;
+            double sumSq = 0.0;
+
+            for (var i = 0; i < count; i += 2)
+            {
+                var l = SoftLimiter.Process(span[i] * leftGain);
+                span[i] = l;
+                var al = MathF.Abs(l);
+                if (al > peak) peak = al;
+                sumSq += l * l;
+
+                if (i + 1 < count)
+                {
+                    var r = SoftLimiter.Process(span[i + 1] * rightGain);
+                    span[i + 1] = r;
+                    var ar = MathF.Abs(r);
+                    if (ar > peak) peak = ar;
+                    sumSq += r * r;
+                }
+            }
+
+            var currentPeak = Volatile.Read(ref _peak);
+            if (peak > currentPeak) Volatile.Write(ref _peak, peak);
+            Volatile.Write(ref _rms, count > 0 ? MathF.Sqrt((float)(sumSq / count)) : 0f);
+
+            return count;
+        }
+    }
+}

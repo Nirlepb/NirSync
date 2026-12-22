@@ -1,0 +1,31 @@
+# Build outputs
+bin/
+obj/
+out/
+publish/
+installer/output/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.swp
+
+# Test & coverage
+TestResults/
+coverage/
+*.trx
+
+# Logs & temp
+*.log
+*.tmp
+Thumbs.db
+Desktop.ini
+
+# Local user data
+profiles.json
+settings.json
