@@ -352,6 +352,10 @@ public sealed class DualAudioEngine : IAudioEngine
             RingBuffer = new LockFreeRingBuffer(ringSamples);
             DelayLine = new DelayLineBuffer(sourceSampleRate, 2, maxDelayMs: 1500.0);
 
+            // Pre-buffer one latency window of silence so WASAPI pulls smoothly with minimal underruns
+            var prefillSamples = Math.Max(1920, sourceSampleRate * 2 * latencyMs / 1000);
+            RingBuffer.Write(new float[prefillSamples]);
+
             _sampleProvider = new BranchSampleProvider(sourceSampleRate, RingBuffer, DelayLine);
             ISampleProvider pipeline = _sampleProvider;
 
