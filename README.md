@@ -2,7 +2,7 @@
 
 **NirSync** is a Windows desktop app that plays one laptop's audio on **two output devices simultaneously** — aligned in sync so two friends can listen together.
 
-> Status: **v0.1 ready to build & hardware-test** (see [`MASTER_PLAN.md`](MASTER_PLAN.md) for the piece-by-piece roadmap).
+> Status: **v0.2 built, tested (14/14), and packaged** — ready for real two-earpiece testing (see [`MASTER_PLAN.md`](MASTER_PLAN.md)).
 
 ---
 
@@ -36,7 +36,7 @@ dotnet run --project src/NirSync.App
 ```
 
 ### Silent Routing Tip (Optional)
-Windows mutes WASAPI loopback if you mute the physical speakers. To listen *only* in both earpieces with no laptop speaker sound, install a silent virtual audio device like **VB-Cable**, set Windows default output to **CABLE Input**, and choose **CABLE Input** as the Audio Source in NirSync.
+Windows mutes WASAPI loopback if you mute the physical speakers. To listen *only* in both earpieces with no laptop speaker sound, install the official free **VB-Cable** driver from https://vb-audio.com/Cable/, set Windows default output to **CABLE Input**, and choose **CABLE Input** as the Audio Source in NirSync.
 
 ---
 

@@ -17,8 +17,12 @@ dotnet publish src/NirSync.App/NirSync.App.csproj -c Release -r win-x64 --self-c
 Write-Host "==> Publishing NirSync.Probe..." -ForegroundColor Cyan
 dotnet publish src/NirSync.Probe/NirSync.Probe.csproj -c Release -r win-x64 --self-contained false -o publish/probe
 
-$iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-if (Test-Path $iscc) {
+$isccPaths = @(
+    "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+)
+$iscc = $isccPaths | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($iscc) {
     Write-Host "==> Building Windows installer with Inno Setup..." -ForegroundColor Cyan
     & $iscc installer/NirSync.iss
     Write-Host "Installer ready at: installer\output\" -ForegroundColor Green
