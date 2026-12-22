@@ -243,6 +243,41 @@ public sealed class CalibrationRunner : ISyncService
         return [];
     }
 
+    /// <summary>
+    /// Plays a gentle, Hann-tapered sine chime on the specified output device for quick ear checks.
+    /// </summary>
+    public static async Task PlayTestToneAsync(
+        string outputDeviceId,
+        double frequencyHz = 440.0,
+        int durationMs = 450,
+        float amplitude = 0.22f,
+        CancellationToken cancellationToken = default)
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        using var device = enumerator.GetDevice(outputDeviceId);
+        var rate = 48000;
+        try { rate = device.AudioClient.MixFormat.SampleRate; } catch { }
+
+        var frames = Math.Max(64, (int)Math.Round(rate * durationMs / 1000.0));
+        var fade = Math.Max(32, frames / 8);
+        var stereo = new float[frames * 2];
+        for (var i = 0; i < frames; i++)
+        {
+            double w = 1.0;
+            if (i < fade) w = 0.5 * (1.0 - Math.Cos(Math.PI * i / fade));
+            else if (i >= frames - fade) w = 0.5 * (1.0 - Math.Cos(Math.PI * (frames - 1 - i) / fade));
+            var s = (float)(Math.Sin(2.0 * Math.PI * frequencyHz * i / rate) * w * amplitude);
+            stereo[i * 2] = s;
+            stereo[i * 2 + 1] = s;
+        }
+
+        using var outStream = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: true, latency: 40);
+        outStream.Init(new FloatArraySampleProvider(stereo, rate, 2));
+        outStream.Play();
+        await Task.Delay(durationMs + 100, cancellationToken).ConfigureAwait(false);
+        try { outStream.Stop(); } catch { }
+    }
+
     private sealed class FloatArraySampleProvider(float[] data, int sampleRate, int channels) : ISampleProvider
     {
         private int _position;

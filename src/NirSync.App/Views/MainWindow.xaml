@@ -43,8 +43,12 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="Refresh Devices" Style="{StaticResource SecondaryButton}"
-                        Command="{Binding RefreshDevicesCommand}" Margin="0,0,10,0"/>
+                <Button Content="Refresh" Style="{StaticResource SecondaryButton}"
+                        Command="{Binding RefreshDevicesCommand}" Margin="0,0,8,0"
+                        ToolTip="Rescan Windows audio devices"/>
+                <Button Content="Test Chimes" Style="{StaticResource SecondaryButton}"
+                        Command="{Binding TestChimesCommand}" Margin="0,0,8,0"
+                        ToolTip="Play a soft tone on Earpiece A then Earpiece B"/>
                 <Button Content="Auto-Sync Wizard" Style="{StaticResource SecondaryButton}"
                         Click="OnOpenSyncWizardClick" Margin="0,0,10,0"/>
                 <Button Content="{Binding ToggleButtonText}" Command="{Binding ToggleEngineCommand}" MinWidth="126">
@@ -142,8 +146,20 @@
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <TextBlock Text="{Binding VolumeA, StringFormat={}{0:F0}%}" FontSize="12"
                                        Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <Button Content="Mute" Style="{StaticResource SecondaryButton}" Padding="10,4"
-                                    Command="{Binding ToggleMuteACommand}"/>
+                            <Button Content="{Binding MuteAButtonText}" Padding="10,4"
+                                    Command="{Binding ToggleMuteACommand}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding MutedA}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource DangerSoftBrush}"/>
+                                                <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
                         </StackPanel>
                     </Grid>
                     <Slider Minimum="0" Maximum="150" Value="{Binding VolumeA}" Margin="0,0,0,8"/>
@@ -181,8 +197,20 @@
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <TextBlock Text="{Binding VolumeB, StringFormat={}{0:F0}%}" FontSize="12"
                                        Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <Button Content="Mute" Style="{StaticResource SecondaryButton}" Padding="10,4"
-                                    Command="{Binding ToggleMuteBCommand}"/>
+                            <Button Content="{Binding MuteBButtonText}" Padding="10,4"
+                                    Command="{Binding ToggleMuteBCommand}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding MutedB}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource DangerSoftBrush}"/>
+                                                <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
                         </StackPanel>
                     </Grid>
                     <Slider Minimum="0" Maximum="150" Value="{Binding VolumeB}" Margin="0,0,0,8"/>
@@ -206,8 +234,12 @@
                         <TextBlock Text="{Binding OffsetSummary}" FontSize="17" FontWeight="SemiBold"
                                    Foreground="{StaticResource TextPrimaryBrush}" Margin="0,2,0,0"/>
                     </StackPanel>
-                    <TextBlock Text="{Binding LastSyncSummary}" FontSize="12"
-                               Foreground="{StaticResource SuccessBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding LastSyncSummary}" FontSize="12"
+                                   Foreground="{StaticResource SuccessBrush}" HorizontalAlignment="Right"/>
+                        <TextBlock Text="{Binding DriftText}" FontSize="10.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
+                    </StackPanel>
                 </Grid>
 
                 <Grid Margin="0,0,0,10">

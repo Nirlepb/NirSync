@@ -64,6 +64,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ? $"Delaying A by {OffsetMs:F1} ms"
             : $"Delaying B by {-OffsetMs:F1} ms";
     public string ToggleButtonText => IsRunning ? "Stop Sync" : "Start Sync";
+    public string MuteAButtonText => MutedA ? "Muted" : "Mute";
+    public string MuteBButtonText => MutedB ? "Muted" : "Mute";
+    public string DriftText => _driftTracker.EstimateDriftPpm() is { } ppm
+        ? $"Drift: {ppm:+0.0;-0.0;0.0} ppm ({ppm * 0.06:+0.00;-0.00;0.00} ms/min)"
+        : "Drift: run 2+ syncs 10s apart";
 
     public MainViewModel()
     {
@@ -112,8 +117,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnVolumeAChanged(double value) => _engine.VolumeA = (float)(value / 100.0);
     partial void OnVolumeBChanged(double value) => _engine.VolumeB = (float)(value / 100.0);
-    partial void OnMutedAChanged(bool value) => _engine.MutedA = value;
-    partial void OnMutedBChanged(bool value) => _engine.MutedB = value;
+    partial void OnMutedAChanged(bool value)
+    {
+        _engine.MutedA = value;
+        OnPropertyChanged(nameof(MuteAButtonText));
+    }
+
+    partial void OnMutedBChanged(bool value)
+    {
+        _engine.MutedB = value;
+        OnPropertyChanged(nameof(MuteBButtonText));
+    }
     partial void OnBalanceAChanged(double value) => _engine.BalanceA = (float)(value / 100.0);
     partial void OnBalanceBChanged(double value) => _engine.BalanceB = (float)(value / 100.0);
     partial void OnSelectedDeviceAChanged(AudioDeviceInfo? value) { EvaluateWarnings(); RefreshDiagnostics(); }
@@ -297,6 +311,37 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private async Task TestChimesAsync()
+    {
+        if (SelectedDeviceA is null)
+        {
+            ShowWarning("Select at least Earpiece A to play a test chime.");
+            return;
+        }
+
+        StatusText = "Playing test chime on Earpiece A (440 Hz)…";
+        try
+        {
+            await CalibrationRunner.PlayTestToneAsync(SelectedDeviceA.Id, 440.0, 500);
+            if (SelectedDeviceB is not null && SelectedDeviceB.Id != SelectedDeviceA.Id)
+            {
+                StatusText = "Playing test chime on Earpiece B (554 Hz)…";
+                await Task.Delay(120);
+                await CalibrationRunner.PlayTestToneAsync(SelectedDeviceB.Id, 554.37, 500);
+                StatusText = "Test chimes complete — did you hear A then B cleanly?";
+            }
+            else
+            {
+                StatusText = "Earpiece A test chime played. Connect a second device for B.";
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowWarning($"Test chime failed: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
     private void CopyDiagnosticReport()
     {
         RefreshDiagnostics();
@@ -316,6 +361,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         var elapsed = (DateTime.UtcNow - _sessionStartUtc).TotalSeconds;
         _driftTracker.AddMeasurement(elapsed, signedOffset);
+        OnPropertyChanged(nameof(DriftText));
         RefreshDiagnostics();
     }
 

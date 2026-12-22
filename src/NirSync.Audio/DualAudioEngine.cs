@@ -364,16 +364,19 @@ public sealed class DualAudioEngine : IAudioEngine
         public void Dispose()
         {
             try { _output.Stop(); } catch { }
+            _sampleProvider.Dispose();
             _output.Dispose();
         }
     }
 
-    private sealed class BranchSampleProvider : ISampleProvider
+    private sealed class BranchSampleProvider : ISampleProvider, IDisposable
     {
         private readonly LockFreeRingBuffer _ring;
         private readonly DelayLineBuffer _delay;
         private float _peak;
         private float _rms;
+        private int _mmcssRegistered;
+        private IDisposable? _mmcssScope;
 
         public WaveFormat WaveFormat { get; }
         public float Volume { get; set; } = 1.0f;
@@ -392,6 +395,12 @@ public sealed class DualAudioEngine : IAudioEngine
 
         public int Read(float[] buffer, int offset, int count)
         {
+            if (Interlocked.Exchange(ref _mmcssRegistered, 1) == 0)
+            {
+                // Elevate WASAPI pull thread once for glitch-resistant scheduling
+                _mmcssScope = MmcssHelper.EnterProAudio();
+            }
+
             var span = buffer.AsSpan(offset, count);
             _ring.Read(span);
             _delay.ProcessInPlace(span, count);
@@ -426,6 +435,11 @@ public sealed class DualAudioEngine : IAudioEngine
             Volatile.Write(ref _rms, count > 0 ? MathF.Sqrt((float)(sumSq / count)) : 0f);
 
             return count;
+        }
+
+        public void Dispose()
+        {
+            Interlocked.Exchange(ref _mmcssScope, null)?.Dispose();
         }
     }
 }
