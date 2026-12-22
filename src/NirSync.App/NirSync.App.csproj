@@ -10,7 +10,13 @@
     <RootNamespace>NirSync.App</RootNamespace>
     <AssemblyName>NirSync</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>Assets\nirsync.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\nirsync.png" />
+    <Resource Include="Assets\nirsync.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />

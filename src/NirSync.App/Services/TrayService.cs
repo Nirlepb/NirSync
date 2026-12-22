@@ -27,10 +27,19 @@ public sealed class TrayService : IDisposable
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => _exitApp());
 
+        Icon trayIcon = SystemIcons.Application;
+        try
+        {
+            var exePath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exePath) && System.IO.File.Exists(exePath))
+                trayIcon = Icon.ExtractAssociatedIcon(exePath) ?? SystemIcons.Application;
+        }
+        catch { }
+
         _notifyIcon = new NotifyIcon
         {
             Text = "NirSync — Dual Audio Sync",
-            Icon = SystemIcons.Application,
+            Icon = trayIcon,
             ContextMenuStrip = menu,
             Visible = true
         };

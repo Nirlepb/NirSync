@@ -1,60 +1,142 @@
-# NirSync
+<div align="center">
+  <img src="src/NirSync.App/Assets/nirsync.png" alt="NirSync Icon" width="112" height="112" />
 
-**NirSync** is a Windows desktop app that plays one laptop's audio on **two output devices simultaneously** — aligned in sync so two friends can listen together.
+  <h1>NirSync</h1>
+  <p><strong>Play one Windows laptop's audio on two wireless earpieces — locked in sync.</strong></p>
 
-> Status: **v0.3.0 — Verified live on real dual Bluetooth earpieces (`realme Buds Q2 Neo` + `OnePlus Nord Buds 2r`)!**
+  <p>
+    <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-0078D4?style=flat-square" />
+    <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square" />
+    <img alt="Version" src="https://img.shields.io/badge/release-v0.4.0-34D399?style=flat-square" />
+    <img alt="Tests" src="https://img.shields.io/badge/tests-14%20passing-10B981?style=flat-square" />
+    <img alt="License" src="https://img.shields.io/badge/status-open%20source-5BA4FF?style=flat-square" />
+  </p>
+
+  <p>
+    <a href="#features">Features</a> •
+    <a href="#quick-start">Quick Start</a> •
+    <a href="USER_MANUAL.md">User Manual</a> •
+    <a href="#architecture">Architecture</a> •
+    <a href="#hardware-compatibility">Compatibility</a> •
+    <a href="#contributing">Contributing</a>
+  </p>
+</div>
+
+---
+
+## Why NirSync?
+
+Windows normally sends audio to **one** output device at a time. Its built-in Shared Audio requires newer **Bluetooth LE Audio** hardware — leaving ordinary Bluetooth earbuds out.
+
+**NirSync** captures a single Windows audio stream, splits it into two independent real-time branches, and lets you compensate for Bluetooth latency differences **down to the millisecond** — manually or automatically via your laptop's microphone.
+
+> **Verified live on Windows 11** with Intel® Wireless Bluetooth® streaming simultaneously to **realme Buds Q2 Neo** and **OnePlus Nord Buds 2r** at `48 kHz` stereo!
 
 ---
 
 ## Features
 
-- **Dual WASAPI Engine:** Captures one audio source and streams to two outputs (Bluetooth + Bluetooth, Bluetooth + Wired/USB, or two USB DACs) with independent delay, volume, mute, and L/R balance.
-- **Zero-Alloc DSP:** Lock-free ring buffer, crossfade delay line (no clicks while sliding), automatic sample-rate resampling (`44.1` vs `48 kHz`), and `tanh` soft limiter.
-- **Log-Chirp Auto-Sync Wizard:** Plays Hann-windowed log-swept chirps (`250 Hz–5.5 kHz`) through each earpiece, correlates them via radix-2 FFT with parabolic sub-sample refinement, rejects outliers using MAD, and guards against the Bluetooth Hands-Free (HFP) mic trap.
-- **Saved Pair Profiles:** Remembers delays and volumes for each pair of earpieces locally.
-- **Drift Tracking & Diagnostics:** Tracks ppm clock skew across measurements and exports a one-click markdown diagnostic report for GitHub Issues.
-- **System Tray Mode:** Keeps running cleanly in the background during movies.
+- **Dual WASAPI Engine** — Streams one audio source to two outputs simultaneously (`Bluetooth + Bluetooth`, `Bluetooth + Wired/USB`, or two USB DACs) with independent **volume**, **mute**, **L/R balance**, and live gradient VU meters.
+- **Zero-Alloc Real-Time DSP** — Lock-free ring buffer with pre-buffering, smooth crossfade delay line (`-500 ms` to `+500 ms`, click-free live dragging), automatic sample-rate resampling (`44.1 kHz` ↔ `48 kHz`), `tanh` soft limiter, and Windows MMCSS `Pro Audio` thread priority.
+- **Automatic HFP Guard** — Detects hidden `16 kHz / 1ch` Bluetooth Hands-Free endpoints (even when Windows gives them the same name as stereo endpoints) and warns before opening a Bluetooth mic.
+- **Mirror Mode Feedback Guard** — Prevents screeching echo automatically if your capture source matches one of your target outputs.
+- **Log-Chirp Auto-Sync Wizard** — Plays Hann-windowed log-swept chirps (`250 Hz–5.5 kHz`) one earpiece at a time, correlates via radix-2 FFT with parabolic sub-sample precision, and rejects room-noise outliers with MAD median filtering.
+- **Saved Pair Profiles** — Save delays, volumes, and mute states for each pair of earpieces and reload them in one click.
+- **Clock Drift Tracking & Diagnostics** — Estimates clock skew (`ppm` / `ms per min`) across repeated syncs and exports a one-click markdown report for GitHub Issues.
+- **Obsidian Studio UI + System Tray** — Compact dark UI (`1020 × 700`), custom `NirSync` app icon, live `● LIVE` / `● READY` badge, built-in **Test Chimes**, **Sound Settings** shortcut, **Quick Guide**, and background tray mode.
 
 ---
 
 ## Quick Start
 
-### 1. Run Hardware Probe First
+### Option 1 — Install (Recommended)
+1. Download and run **`NirSync-Setup-0.4.0.exe`** (from Releases, or build it locally with [`build_release.ps1`](build_release.ps1)).
+2. Check **Create a desktop shortcut** and launch **NirSync**.
+
+### Option 2 — Portable Zip
+Unzip **`NirSync-Portable-0.4.0.zip`** and double-click `app\NirSync.exe`.
+
+### Option 3 — Build from Source
+Requires Windows 10/11 and the **.NET 8 SDK**.
+
 ```powershell
+# Restore & build
+dotnet build NirSync.sln -c Release
+
+# Run unit tests (14/14 DSP & persistence tests)
+dotnet test NirSync.sln -c Release
+
+# Run the hardware dual-output probe CLI
 dotnet run --project src/NirSync.Probe
-```
-Pick Device A and Device B to confirm whether your Windows adapter supports simultaneous playback.
 
-### 2. Run Unit Tests
-```powershell
-dotnet test NirSync.sln
-```
-
-### 3. Launch NirSync Desktop App
-```powershell
+# Launch the NirSync desktop app
 dotnet run --project src/NirSync.App
 ```
 
-### Silent Routing Tip (Optional)
-Windows mutes WASAPI loopback if you mute the physical speakers. To listen *only* in both earpieces with no laptop speaker sound, install the official free **VB-Cable** driver from https://vb-audio.com/Cable/, set Windows default output to **CABLE Input**, and choose **CABLE Input** as the Audio Source in NirSync.
+For complete step-by-step setup, silent **VB-Cable** routing, auto-sync tips, and troubleshooting, read the full **[User Manual →](USER_MANUAL.md)**.
+
+---
+
+## How It Works
+
+```text
+Movie / Music / YouTube
+          │
+          ▼
+ Silent Virtual Output (VB-Cable)   ── or Speakers loopback (low volume)
+          │
+          ▼
+  WASAPI Loopback Capture
+          │
+          ▼
+  ┌───────┴───────┐
+  ▼               ▼
+Ring Buffer     Ring Buffer         (lock-free, pre-buffered)
+  │               │
+Delay A         Delay B             (smooth crossfade, 0–1500 ms)
+  │               │
+Vol/Mute/Bal    Vol/Mute/Bal        (tanh soft limiter)
+  │               │
+Earpiece A      Earpiece B          (WASAPI shared + MMCSS Pro Audio)
+```
 
 ---
 
 ## Architecture
 
-| Project | Purpose |
-|---|---|
-| `src/NirSync.Core` | Shared models, contracts, JSON profile store, diagnostic report builder |
-| `src/NirSync.Sync` | Pure DSP math: log-chirp generator, FFT cross-correlation, MAD median math, ppm drift tracker |
-| `src/NirSync.Audio` | WASAPI capture/playback, lock-free ring buffer, smooth delay line, soft limiter, auto-sync runner |
-| `src/NirSync.Probe` | CLI tool to test dual-output hardware support |
-| `src/NirSync.App` | Dark Fluent Windows desktop app (`WPF` + `CommunityToolkit.Mvvm` + system tray) |
-| `tests/NirSync.Tests` | xUnit tests covering DSP math, ring buffer safety, delay lines, and profile persistence |
+| Project | Target | Purpose |
+|---|---|---|
+| [`src/NirSync.Core`](src/NirSync.Core) | `net8.0` | Shared models, interfaces, JSON profile store, diagnostic report builder |
+| [`src/NirSync.Sync`](src/NirSync.Sync) | `net8.0` | Pure DSP math: log-chirp generator, radix-2 FFT cross-correlation, MAD calibration, ppm drift tracker |
+| [`src/NirSync.Audio`](src/NirSync.Audio) | `net8.0-windows` | WASAPI capture/playback, lock-free ring buffer, smooth delay line, soft limiter, MMCSS helper, HFP detector, auto-sync runner |
+| [`src/NirSync.Probe`](src/NirSync.Probe) | `net8.0-windows` | CLI tool to list audio endpoints and test simultaneous dual playback |
+| [`src/NirSync.App`](src/NirSync.App) | `net8.0-windows` | Dark Obsidian Studio desktop UI (`WPF` + `CommunityToolkit.Mvvm` + system tray + Auto-Sync Wizard + Quick Guide) |
+| [`tests/NirSync.Tests`](tests/NirSync.Tests) | `net8.0-windows` | xUnit tests covering chirp recovery (`±0.5 ms`), noise survival, outlier rejection, drift math, ring buffer safety, and persistence |
 
 ---
 
-## Hardware Compatibility Table
+## Hardware Compatibility
 
-| Laptop / Adapter | Earpiece A | Earpiece B | Dual Output? | Skew Before Sync | Notes |
-|---|---|---|---|---|---|
-| Intel(R) Wireless Bluetooth(R) (Win 11) | realme Buds Q2 Neo (48kHz 2ch) | OnePlus Nord Buds 2r (48kHz 2ch) | **Yes** | ~1–33 ms | Worked live with YouTube via Speakers loopback |
+| Laptop / Adapter | Earpiece A | Earpiece B | Dual Output? | Notes |
+|---|---|---|---|---|
+| Intel® Wireless Bluetooth® (Windows 11) | realme Buds Q2 Neo (`48 kHz 2ch`) | OnePlus Nord Buds 2r (`48 kHz 2ch`) | **Yes** | Verified live with YouTube via Speakers loopback |
+
+Have you tested another laptop + earpiece combo? Click **Live Diagnostics → Copy Report** inside NirSync and open a **[Hardware Compatibility Report](.github/ISSUE_TEMPLATE/hardware_report.md)**!
+
+---
+
+## Known Limitations (v0.4.0)
+
+- **Windows only** — macOS, Linux, and Android are out of scope for v1.
+- **Adapter support varies** — Some older Bluetooth adapters cannot stream A2DP stereo to two classic Bluetooth earpieces simultaneously. Run `NirSync.Probe` first (Bluetooth + Wired/USB works on any PC).
+- **Silent laptop speakers** — Windows mutes WASAPI loopback if you mute the physical speakers. Use free **[VB-Cable](https://vb-audio.com/Cable/)** (`CABLE Input`) for 100% silent speaker routing.
+- **Clock drift** — Two independent Bluetooth crystal clocks can slowly drift over 15–45 minutes; re-run **Auto-Sync** or nudge with `-1 / +1 ms`.
+
+---
+
+## Contributing
+
+1. Check [`MASTER_PLAN.md`](MASTER_PLAN.md) for the roadmap and design notes.
+2. One issue per task, one branch per task, open a Pull Request.
+3. Run `dotnet test NirSync.sln -c Release` before submitting.
+4. GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)) builds, tests, and uploads Windows artifacts automatically on every push and PR.
