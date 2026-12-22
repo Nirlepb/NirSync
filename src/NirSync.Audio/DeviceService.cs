@@ -112,6 +112,10 @@ public sealed class DeviceService : IDeviceService, IMMNotificationClient
             // Optional property
         }
 
+        var isBt = AudioDeviceClassifier.IsLikelyBluetooth(name, enumName);
+        var isHfp = AudioDeviceClassifier.IsLikelyHandsFree(name) ||
+                    (isBt && (sampleRate <= 16000 || channels == 1));
+
         return new AudioDeviceInfo
         {
             Id = device.ID,
@@ -120,8 +124,8 @@ public sealed class DeviceService : IDeviceService, IMMNotificationClient
             SampleRate = sampleRate,
             Channels = channels,
             IsDefault = string.Equals(device.ID, defaultId, StringComparison.OrdinalIgnoreCase),
-            IsBluetooth = AudioDeviceClassifier.IsLikelyBluetooth(name, enumName),
-            IsLikelyHandsFree = AudioDeviceClassifier.IsLikelyHandsFree(name),
+            IsBluetooth = isBt,
+            IsLikelyHandsFree = isHfp,
             IsVirtualCable = AudioDeviceClassifier.IsVirtualCable(name)
         };
     }

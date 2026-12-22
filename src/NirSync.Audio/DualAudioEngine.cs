@@ -24,6 +24,8 @@ public sealed class DualAudioEngine : IAudioEngine
     private int _bufferLatencyMs = 60;
     private float[] _captureScratch = [];
     private float[] _stereoScratch = [];
+    private bool _bypassBranchA;
+    private bool _bypassBranchB;
     private bool _disposed;
 
     private double _delayAMs;
@@ -72,13 +74,13 @@ public sealed class DualAudioEngine : IAudioEngine
     public bool MutedA
     {
         get => _mutedA;
-        set { _mutedA = value; if (_branchA is not null) _branchA.Muted = _mutedA; }
+        set { _mutedA = value; if (_branchA is not null) _branchA.Muted = _mutedA || _bypassBranchA; }
     }
 
     public bool MutedB
     {
         get => _mutedB;
-        set { _mutedB = value; if (_branchB is not null) _branchB.Muted = _mutedB; }
+        set { _mutedB = value; if (_branchB is not null) _branchB.Muted = _mutedB || _bypassBranchB; }
     }
 
     public float BalanceA
@@ -119,13 +121,17 @@ public sealed class DualAudioEngine : IAudioEngine
                     ? new WasapiLoopbackCapture(captureDevice)
                     : new WasapiCapture(captureDevice);
 
+                // Prevent screeching loopback feedback if capture source equals one of the target outputs
+                _bypassBranchA = useLoopbackCapture && string.Equals(captureDeviceId, deviceAId, StringComparison.OrdinalIgnoreCase);
+                _bypassBranchB = useLoopbackCapture && string.Equals(captureDeviceId, deviceBId, StringComparison.OrdinalIgnoreCase);
+
                 var srcFormat = _capture.WaveFormat;
                 _captureSampleRate = srcFormat.SampleRate;
 
                 _branchA = new OutputBranch("Earpiece A", devA, _captureSampleRate, _bufferLatencyMs)
                 {
                     Volume = _volumeA,
-                    Muted = _mutedA,
+                    Muted = _mutedA || _bypassBranchA,
                     Balance = _balanceA
                 };
                 _branchA.DelayLine.DelayMs = _delayAMs;
@@ -133,7 +139,7 @@ public sealed class DualAudioEngine : IAudioEngine
                 _branchB = new OutputBranch("Earpiece B", devB, _captureSampleRate, _bufferLatencyMs)
                 {
                     Volume = _volumeB,
-                    Muted = _mutedB,
+                    Muted = _mutedB || _bypassBranchB,
                     Balance = _balanceB
                 };
                 _branchB.DelayLine.DelayMs = _delayBMs;
@@ -148,13 +154,18 @@ public sealed class DualAudioEngine : IAudioEngine
                         DeviceLost?.Invoke(this, $"Capture device stopped: {args.Exception.Message}");
                 };
 
-                _branchA.Start();
-                _branchB.Start();
+                if (!_bypassBranchA) _branchA.Start();
+                if (!_bypassBranchB) _branchB.Start();
                 _capture.StartRecording();
 
                 _telemetryTimer = new Timer(EmitTelemetry, null, 50, 50);
                 IsRunning = true;
-                StatusChanged?.Invoke(this, $"Streaming live ({_captureSampleRate} Hz, {_bufferLatencyMs} ms buffer).");
+                var modeNote = _bypassBranchA
+                    ? " (mirroring directly to B — no feedback!)"
+                    : _bypassBranchB
+                        ? " (mirroring directly to A — no feedback!)"
+                        : string.Empty;
+                StatusChanged?.Invoke(this, $"Streaming live ({_captureSampleRate} Hz, {_bufferLatencyMs} ms){modeNote}");
             }
             catch
             {
@@ -212,8 +223,8 @@ public sealed class DualAudioEngine : IAudioEngine
         }
 
         var span = _stereoScratch.AsSpan(0, stereoCount);
-        _branchA?.RingBuffer.Write(span);
-        _branchB?.RingBuffer.Write(span);
+        if (!_bypassBranchA) _branchA?.RingBuffer.Write(span);
+        if (!_bypassBranchB) _branchB?.RingBuffer.Write(span);
     }
 
     private static int ConvertToFloat(byte[] buffer, int bytesRecorded, WaveFormat format, ref float[] target)

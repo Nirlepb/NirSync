@@ -33,7 +33,11 @@ public sealed record AudioDeviceInfo
             if (IsLikelyHandsFree) tags.Add("HFP - Avoid");
             else if (IsBluetooth) tags.Add("BT");
             if (IsVirtualCable) tags.Add("Virtual");
-            return tags.Count == 0 ? Name : $"{Name} [{string.Join(", ", tags)}]";
+            var fmt = SampleRate > 0 ? $"{SampleRate / 1000.0:0.#}kHz {Channels}ch" : string.Empty;
+            var meta = new List<string>();
+            if (!string.IsNullOrEmpty(fmt)) meta.Add(fmt);
+            meta.AddRange(tags);
+            return meta.Count == 0 ? Name : $"{Name} [{string.Join(", ", meta)}]";
         }
     }
 

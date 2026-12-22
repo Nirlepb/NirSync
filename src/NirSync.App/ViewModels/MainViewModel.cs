@@ -389,7 +389,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             warnings.Add("Sync mic looks like Bluetooth — pick your laptop's built-in mic to avoid mono HFP mode.");
         if (SelectedCaptureDevice is not null && !SelectedCaptureDevice.IsVirtualCable &&
             (SelectedCaptureDevice.Id == SelectedDeviceA?.Id || SelectedCaptureDevice.Id == SelectedDeviceB?.Id))
-            warnings.Add("Tip: route Windows default output to VB-Cable (silent virtual device) to prevent echo.");
+            warnings.Add("Mirror mode active: feedback guard auto-mutes the shared output so you hear both cleanly. (For full delay on both, set Windows output to VB-Cable or Speakers.)");
 
         WarningBanner = string.Join("  •  ", warnings);
         HasWarning = warnings.Count > 0;
