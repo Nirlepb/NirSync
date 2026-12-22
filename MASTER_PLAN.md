@@ -98,7 +98,7 @@ NirSync/
 - [x] **Piece 0:** Install `.NET 8 SDK`, init git repo, scaffold solution + `.csproj` files + packages
 - [x] **Piece 1:** Build `NirSync.Core` (models, interfaces, JSON profile store, diagnostics builder)
 - [x] **Piece 2:** Build `NirSync.Sync` (log-chirp, FFT cross-correlation, median calibration, drift tracker) + unit tests
-- [ ] **Piece 3:** Build `NirSync.Probe` CLI + run real hardware dual-output check on this laptop *(CLI built; awaiting real dual-earpiece test by Nirlep)*
+- [x] **Piece 3:** Build `NirSync.Probe` CLI + run real hardware dual-output check on this laptop *(PASSED on Intel® Wireless Bluetooth® with realme Buds Q2 Neo + OnePlus Nord Buds 2r at 48 kHz stereo!)*
 - [x] **Piece 4:** Build `NirSync.Audio` DSP primitives (`LockFreeRingBuffer`, `DelayLineBuffer`, `SoftLimiter`) + unit tests
 - [x] **Piece 5:** Build `NirSync.Audio` WASAPI engine (`DeviceService`, `DualAudioEngine`, hot-plug recovery, sample-rate conversion)
 - [x] **Piece 6:** Build `CalibrationRunner` (auto-sync with laptop mic, explicit HFP/Bluetooth-mic guard, noise floor check)

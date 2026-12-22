@@ -6,12 +6,12 @@
 
 [Setup]
 AppName=NirSync
-AppVersion=0.2.0
+AppVersion=0.3.0
 AppPublisher=NirSync Contributors
 DefaultDirName={autopf}\NirSync
 DefaultGroupName=NirSync
 OutputDir=output
-OutputBaseFilename=NirSync-Setup-0.2.0
+OutputBaseFilename=NirSync-Setup-0.3.0
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -28,7 +28,7 @@ Name: "{group}\NirSync Hardware Probe"; Filename: "{app}\probe\NirSync.Probe.exe
 Name: "{autodesktop}\NirSync"; Filename: "{app}\NirSync.exe"; Tasks: desktopicon
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"; Flags: unchecked
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
 
 [Run]
 Filename: "{app}\NirSync.exe"; Description: "Launch NirSync"; Flags: nowait postinstall skipifsilent

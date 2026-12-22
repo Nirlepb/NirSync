@@ -1,0 +1,67 @@
+<Window x:Class="NirSync.App.Views.QuickGuideWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NirSync — How to Use Guide"
+        Width="560" Height="470"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BgBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="How to Use NirSync" FontSize="20" FontWeight="Bold"/>
+            <TextBlock Text="Follow these 5 steps for perfectly synced dual audio." FontSize="12"
+                       Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,0"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,0,0,14">
+            <StackPanel>
+                <Border Style="{StaticResource Card}" Margin="0,0,0,9" Padding="13">
+                    <StackPanel>
+                        <TextBlock Text="1. Open NirSync Anytime" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource AccentBrush}"/>
+                        <TextBlock Text="Launch 'NirSync' from the Start Menu (after installing Setup) or double-click publish\app\NirSync.exe. Closing the window while syncing keeps it running quietly in the system tray."
+                                   FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,0,0,9" Padding="13">
+                    <StackPanel>
+                        <TextBlock Text="2. Connect Two Earpieces" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource AccentBrush}"/>
+                        <TextBlock Text="Pair and connect both wireless earpieces (or 1 Bluetooth + 1 wired/USB) in Windows Settings, then click Refresh. Always pick the [48kHz 2ch] entries — skip any marked [HFP - Avoid]."
+                                   FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,0,0,9" Padding="13">
+                    <StackPanel>
+                        <TextBlock Text="3. Choose Audio Source" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource AccentBrush}"/>
+                        <TextBlock Text="Click Sound Settings and set Windows output to Speakers (turn volume low — don't mute!) or install free VB-Cable (vb-audio.com/Cable) and select CABLE Input for 100% silent laptop speakers."
+                                   FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,0,0,9" Padding="13">
+                    <StackPanel>
+                        <TextBlock Text="4. Start Sync &amp; Fine-Tune" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource AccentBrush}"/>
+                        <TextBlock Text="Click Start Sync and play YouTube/Spotify. Use the slider or -10 / -1 / +1 / +10 ms buttons until both sound like one crisp source — or run Auto-Sync with your laptop's built-in mic."
+                                   FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Padding="13">
+                    <StackPanel>
+                        <TextBlock Text="5. Save Your Pair Profile" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource SuccessBrush}"/>
+                        <TextBlock Text="Under Saved Pair Profiles, type a name (e.g. 'Movie Night') and click Save. Next time, just hit Load → Start Sync in 2 clicks."
+                                   FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Button Grid.Row="2" Content="Got It" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right"
+                MinWidth="96" Click="OnCloseClick"/>
+    </Grid>
+</Window>

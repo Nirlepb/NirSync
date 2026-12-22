@@ -2,7 +2,7 @@
 
 **NirSync** is a Windows desktop app that plays one laptop's audio on **two output devices simultaneously** — aligned in sync so two friends can listen together.
 
-> Status: **v0.2 built, tested (14/14), and packaged** — ready for real two-earpiece testing (see [`MASTER_PLAN.md`](MASTER_PLAN.md)).
+> Status: **v0.3.0 — Verified live on real dual Bluetooth earpieces (`realme Buds Q2 Neo` + `OnePlus Nord Buds 2r`)!**
 
 ---
 
@@ -55,6 +55,6 @@ Windows mutes WASAPI loopback if you mute the physical speakers. To listen *only
 
 ## Hardware Compatibility Table
 
-| Laptop / Adapter | Earpiece A | Earpiece B | Dual Output? | Skew Before Sync | Drift @ 30 min |
+| Laptop / Adapter | Earpiece A | Earpiece B | Dual Output? | Skew Before Sync | Notes |
 |---|---|---|---|---|---|
-| *TBD — run `NirSync.Probe`!* | | | | | |
+| Intel(R) Wireless Bluetooth(R) (Win 11) | realme Buds Q2 Neo (48kHz 2ch) | OnePlus Nord Buds 2r (48kHz 2ch) | **Yes** | ~1–33 ms | Worked live with YouTube via Speakers loopback |

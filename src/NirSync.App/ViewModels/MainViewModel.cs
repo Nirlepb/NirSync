@@ -64,8 +64,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ? $"Delaying A by {OffsetMs:F1} ms"
             : $"Delaying B by {-OffsetMs:F1} ms";
     public string ToggleButtonText => IsRunning ? "Stop Sync" : "Start Sync";
+    public string StatusBadgeText => IsRunning ? "● LIVE" : "● READY";
     public string MuteAButtonText => MutedA ? "Muted" : "Mute";
     public string MuteBButtonText => MutedB ? "Muted" : "Mute";
+    public string LevelAText => $"{LevelA:F0}%";
+    public string LevelBText => $"{LevelB:F0}%";
     public string DriftText => _driftTracker.EstimateDriftPpm() is { } ppm
         ? $"Drift: {ppm:+0.0;-0.0;0.0} ppm ({ppm * 0.06:+0.00;-0.00;0.00} ms/min)"
         : "Drift: run 2+ syncs 10s apart";
@@ -134,7 +137,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     partial void OnSelectedDeviceBChanged(AudioDeviceInfo? value) { EvaluateWarnings(); RefreshDiagnostics(); }
     partial void OnSelectedCaptureDeviceChanged(AudioDeviceInfo? value) { EvaluateWarnings(); RefreshDiagnostics(); }
     partial void OnSelectedMicDeviceChanged(AudioDeviceInfo? value) { EvaluateWarnings(); RefreshDiagnostics(); }
-    partial void OnIsRunningChanged(bool value) => OnPropertyChanged(nameof(ToggleButtonText));
+    partial void OnIsRunningChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ToggleButtonText));
+        OnPropertyChanged(nameof(StatusBadgeText));
+    }
+    partial void OnLevelAChanged(double value) => OnPropertyChanged(nameof(LevelAText));
+    partial void OnLevelBChanged(double value) => OnPropertyChanged(nameof(LevelBText));
 
     [RelayCommand]
     public void RefreshDevices()
@@ -338,6 +347,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             ShowWarning($"Test chime failed: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private void OpenSoundSettings()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            ShowWarning($"Could not open Windows Sound Settings: {ex.Message}");
         }
     }
 

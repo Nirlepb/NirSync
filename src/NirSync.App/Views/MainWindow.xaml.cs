@@ -43,6 +43,12 @@ public partial class MainWindow : Window
         wizard.ShowDialog();
     }
 
+    private void OnOpenGuideClick(object sender, RoutedEventArgs e)
+    {
+        var guide = new QuickGuideWindow { Owner = this };
+        guide.ShowDialog();
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         if (!_forceExit && _viewModel.IsRunning)
