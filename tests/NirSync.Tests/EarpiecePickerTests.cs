@@ -42,4 +42,43 @@ public class EarpiecePickerTests
         Assert.Equal((Speakers, null), EarpiecePicker.Pick([Speakers], null, null));
         Assert.Equal((null, null), EarpiecePicker.Pick([], "a", "b"));
     }
+
+    [Fact]
+    public void WithNoWishes_PicksBothEarbuds()
+    {
+        Assert.Equal((Buds, OtherBuds), EarpiecePicker.Pick([Speakers, Buds, OtherBuds], null, null));
+    }
+
+    [Theory]
+    [InlineData(null, "speakers")]
+    [InlineData("speakers", null)]
+    public void LoneSavedSpeaker_GivesWayToTwoEarbuds(string? wantedA, string? wantedB)
+    {
+        Assert.Equal((Buds, OtherBuds),
+            EarpiecePicker.Pick([Buds, OtherBuds, Speakers], wantedA, wantedB, speakerCanGiveWay: true));
+    }
+
+    [Fact]
+    public void LoneSavedSpeaker_StaysWhenThereIsOnlyOneEarbud()
+    {
+        Assert.Equal((Buds, Speakers),
+            EarpiecePicker.Pick([Buds, CallMode, Speakers], null, "speakers", speakerCanGiveWay: true));
+    }
+
+    [Fact]
+    public void SpeakerPickedByHand_OrSavedAsPartOfAPair_Stays()
+    {
+        Assert.Equal((Buds, Speakers), EarpiecePicker.Pick([Buds, OtherBuds, Speakers], null, "speakers"));
+        Assert.Equal((OtherBuds, Speakers),
+            EarpiecePicker.Pick([Buds, OtherBuds, Speakers], "other", "speakers", speakerCanGiveWay: true));
+    }
+
+    [Fact]
+    public void UnusedEarbuds_AreFoundWhenAnEarpieceIsNotBluetooth()
+    {
+        Assert.Equal(OtherBuds, EarpiecePicker.FindUnusedEarbuds([Speakers, Buds, OtherBuds], Buds, Speakers));
+        Assert.Null(EarpiecePicker.FindUnusedEarbuds([Speakers, Buds, OtherBuds], Buds, OtherBuds));
+        Assert.Null(EarpiecePicker.FindUnusedEarbuds([Speakers, Buds, CallMode], Buds, Speakers));
+        Assert.Null(EarpiecePicker.FindUnusedEarbuds([Speakers], Speakers, null));
+    }
 }

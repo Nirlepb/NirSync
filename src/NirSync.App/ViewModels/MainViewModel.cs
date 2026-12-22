@@ -31,6 +31,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private string? _wantedBId;
     private string? _wantedMicId;
     private bool _selectingAutomatically = true;
+    private bool _pickedEarpieceByHand;
 
     public ObservableCollection<AudioDeviceInfo> RenderDevices { get; } = [];
     public ObservableCollection<AudioDeviceInfo> CaptureDevices { get; } = [];
@@ -141,10 +142,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     partial void OnPlayOpeningAnimationChanged(bool value) => QueueSave();
     partial void OnBalanceAChanged(double value) => _engine.BalanceA = (float)(value / 100.0);
     partial void OnBalanceBChanged(double value) => _engine.BalanceB = (float)(value / 100.0);
-    partial void OnSelectedDeviceAChanged(AudioDeviceInfo? value) => OnDeviceSelected(value, ref _wantedAId);
-    partial void OnSelectedDeviceBChanged(AudioDeviceInfo? value) => OnDeviceSelected(value, ref _wantedBId);
+    partial void OnSelectedDeviceAChanged(AudioDeviceInfo? value) => OnEarpieceSelected(value, ref _wantedAId);
+    partial void OnSelectedDeviceBChanged(AudioDeviceInfo? value) => OnEarpieceSelected(value, ref _wantedBId);
     partial void OnSelectedCaptureDeviceChanged(AudioDeviceInfo? value) => OnDeviceSelected(value, ref _wantedCaptureId);
     partial void OnSelectedMicDeviceChanged(AudioDeviceInfo? value) => OnDeviceSelected(value, ref _wantedMicId);
+
+    private void OnEarpieceSelected(AudioDeviceInfo? device, ref string? wantedId)
+    {
+        if (!_selectingAutomatically && device is not null) _pickedEarpieceByHand = true;
+        OnDeviceSelected(device, ref wantedId);
+    }
 
     private void OnDeviceSelected(AudioDeviceInfo? device, ref string? wantedId)
     {
@@ -197,7 +204,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 ?? renders.FirstOrDefault(d => d.IsDefault)
                 ?? renders.FirstOrDefault();
 
-            (SelectedDeviceA, SelectedDeviceB) = EarpiecePicker.Pick(renders, deviceAId, deviceBId);
+            (SelectedDeviceA, SelectedDeviceB) = EarpiecePicker.Pick(renders, deviceAId, deviceBId,
+                speakerCanGiveWay: !IsRunning && !_pickedEarpieceByHand);
 
             SelectedMicDevice = captures.FirstOrDefault(d => d.Id == micId)
                 ?? captures.FirstOrDefault(d => !d.IsBluetooth && !d.IsLikelyHandsFree && !d.IsVirtualCable)
@@ -511,6 +519,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (SelectedCaptureDevice is not null && !SelectedCaptureDevice.IsVirtualCable &&
             (SelectedCaptureDevice.Id == SelectedDeviceA?.Id || SelectedCaptureDevice.Id == SelectedDeviceB?.Id))
             warnings.Add("Your audio source is also one of the earpieces, so NirSync can't delay that one. To adjust both, choose a source that isn't an earpiece, such as VB-Cable.");
+
+        if (EarpiecePicker.FindUnusedEarbuds(RenderDevices, SelectedDeviceA, SelectedDeviceB) is { } unused)
+        {
+            var (side, other) = SelectedDeviceB is { IsBluetooth: false } ? ("B", SelectedDeviceB) : ("A", SelectedDeviceA!);
+            warnings.Insert(0, $"{DeviceLabel.Title(unused)} won't play, because Earpiece {side} is set to {DeviceLabel.Title(other)}. To hear both, choose {DeviceLabel.Title(unused)} as Earpiece {side}.");
+        }
 
         WarningBanner = string.Join("\n", warnings);
         HasWarning = warnings.Count > 0;
