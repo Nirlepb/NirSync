@@ -159,12 +159,7 @@ public sealed class DualAudioEngine : IAudioEngine
 
                 _telemetryTimer = new Timer(EmitTelemetry, null, 50, 50);
                 IsRunning = true;
-                var modeNote = _bypassBranchA
-                    ? " (mirroring directly to B — no feedback!)"
-                    : _bypassBranchB
-                        ? " (mirroring directly to A — no feedback!)"
-                        : string.Empty;
-                StatusChanged?.Invoke(this, $"Streaming live ({_captureSampleRate} Hz, {_bufferLatencyMs} ms){modeNote}");
+                StatusChanged?.Invoke(this, "Playing on both earpieces");
             }
             catch
             {
@@ -180,7 +175,7 @@ public sealed class DualAudioEngine : IAudioEngine
         {
             if (!IsRunning) return;
             StopInternal();
-            StatusChanged?.Invoke(this, "Stopped.");
+            StatusChanged?.Invoke(this, "Stopped");
         }
     }
 
