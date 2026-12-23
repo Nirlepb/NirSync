@@ -13,12 +13,27 @@
   </p>
 
   <p>
+    <a href="#video-tutorial">Video Tutorial</a> •
     <a href="#features">Features</a> •
     <a href="#quick-start">Quick Start</a> •
     <a href="USER_MANUAL.md">User Manual</a> •
     <a href="#architecture">Architecture</a> •
     <a href="#hardware-compatibility">Compatibility</a> •
     <a href="#contributing">Contributing</a>
+  </p>
+</div>
+
+---
+
+## Video Tutorial
+
+<div align="center">
+  <a href="https://github.com/Nirlepb/NirSync/raw/main/docs/NirSync-Tutorial.mp4">
+    <img src="docs/NirSync-Tutorial-Thumb.png" alt="Watch the NirSync 2-minute Tutorial Video" width="760" />
+  </a>
+  <p>
+    <strong>▶ <a href="docs/NirSync-Tutorial.mp4">Watch Tutorial Video (1080p MP4 with English Subtitles)</a></strong>
+    • <a href="docs/NirSync-Tutorial.srt">Download Subtitles (.srt)</a>
   </p>
 </div>
 
