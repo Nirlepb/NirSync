@@ -24,6 +24,8 @@ public sealed class DualAudioEngine : IAudioEngine
     private int _bufferLatencyMs = 60;
     private float[] _captureScratch = [];
     private float[] _stereoScratch = [];
+    private float _capturePeak;
+    private float _captureRms;
     private bool _bypassBranchA;
     private bool _bypassBranchB;
     private bool _disposed;
@@ -115,8 +117,6 @@ public sealed class DualAudioEngine : IAudioEngine
             try
             {
                 var captureDevice = _enumerator.GetDevice(captureDeviceId);
-                var devA = _enumerator.GetDevice(deviceAId);
-                var devB = _enumerator.GetDevice(deviceBId);
 
                 _capture = new SourceCapture(captureDevice, useLoopbackCapture);
 
@@ -127,24 +127,31 @@ public sealed class DualAudioEngine : IAudioEngine
                 var srcFormat = _capture.WaveFormat;
                 _captureSampleRate = srcFormat.SampleRate;
 
-                _branchA = new OutputBranch("Earpiece A", devA, _captureSampleRate, _bufferLatencyMs)
+                if (!_bypassBranchA)
                 {
-                    Volume = _volumeA,
-                    Muted = _mutedA || _bypassBranchA,
-                    Balance = _balanceA
-                };
-                _branchA.DelayLine.DelayMs = _delayAMs;
+                    var devA = _enumerator.GetDevice(deviceAId);
+                    _branchA = new OutputBranch("Earpiece A", devA, _captureSampleRate, _bufferLatencyMs)
+                    {
+                        Volume = _volumeA,
+                        Muted = _mutedA,
+                        Balance = _balanceA
+                    };
+                    _branchA.DelayLine.DelayMs = _delayAMs;
+                    _branchA.PlaybackStopped += (_, args) => HandleBranchStopped("Earpiece A", args);
+                }
 
-                _branchB = new OutputBranch("Earpiece B", devB, _captureSampleRate, _bufferLatencyMs)
+                if (!_bypassBranchB)
                 {
-                    Volume = _volumeB,
-                    Muted = _mutedB || _bypassBranchB,
-                    Balance = _balanceB
-                };
-                _branchB.DelayLine.DelayMs = _delayBMs;
-
-                _branchA.PlaybackStopped += (_, args) => HandleBranchStopped("Earpiece A", args);
-                _branchB.PlaybackStopped += (_, args) => HandleBranchStopped("Earpiece B", args);
+                    var devB = _enumerator.GetDevice(deviceBId);
+                    _branchB = new OutputBranch("Earpiece B", devB, _captureSampleRate, _bufferLatencyMs)
+                    {
+                        Volume = _volumeB,
+                        Muted = _mutedB,
+                        Balance = _balanceB
+                    };
+                    _branchB.DelayLine.DelayMs = _delayBMs;
+                    _branchB.PlaybackStopped += (_, args) => HandleBranchStopped("Earpiece B", args);
+                }
 
                 _capture.DataAvailable += OnCaptureDataAvailable;
                 _capture.RecordingStopped += (_, args) =>
@@ -153,8 +160,8 @@ public sealed class DualAudioEngine : IAudioEngine
                         DeviceLost?.Invoke(this, $"Capture device stopped: {args.Exception.Message}");
                 };
 
-                if (!_bypassBranchA) _branchA.Start();
-                if (!_bypassBranchB) _branchB.Start();
+                _branchA?.Start();
+                _branchB?.Start();
                 _capture.StartRecording();
 
                 _telemetryTimer = new Timer(EmitTelemetry, null, 50, 50);
@@ -231,8 +238,23 @@ public sealed class DualAudioEngine : IAudioEngine
         }
 
         var span = _stereoScratch.AsSpan(0, stereoCount);
-        if (!_bypassBranchA) _branchA?.Write(span);
-        if (!_bypassBranchB) _branchB?.Write(span);
+        if (_bypassBranchA || _bypassBranchB)
+        {
+            float peak = 0f;
+            double sumSq = 0.0;
+            for (var i = 0; i < stereoCount; i++)
+            {
+                var s = span[i];
+                var abs = MathF.Abs(s);
+                if (abs > peak) peak = abs;
+                sumSq += s * s;
+            }
+            if (peak > Volatile.Read(ref _capturePeak)) Volatile.Write(ref _capturePeak, peak);
+            Volatile.Write(ref _captureRms, stereoCount > 0 ? MathF.Sqrt((float)(sumSq / stereoCount)) : 0f);
+        }
+
+        _branchA?.Write(span);
+        _branchB?.Write(span);
     }
 
     private static int ConvertToFloat(byte[] buffer, int bytesRecorded, WaveFormat format, ref float[] target)
@@ -289,19 +311,25 @@ public sealed class DualAudioEngine : IAudioEngine
 
     private void EmitTelemetry(object? state)
     {
-        if (!IsRunning || _branchA is not { } branchA || _branchB is not { } branchB) return;
+        if (!IsRunning) return;
+        var branchA = _branchA;
+        var branchB = _branchB;
+        if (branchA is null && branchB is null) return;
+
+        var capPeak = (_bypassBranchA || _bypassBranchB) ? Interlocked.Exchange(ref _capturePeak, 0f) : 0f;
+        var capRms = (_bypassBranchA || _bypassBranchB) ? Volatile.Read(ref _captureRms) : 0f;
 
         var addedLatency = _bufferLatencyMs + Math.Max(_delayAMs, _delayBMs);
         TelemetryUpdated?.Invoke(this, new AudioTelemetry(
-            PeakA: branchA.ConsumePeak(),
-            PeakB: branchB.ConsumePeak(),
-            RmsA: branchA.ConsumeRms(),
-            RmsB: branchB.ConsumeRms(),
+            PeakA: branchA is not null ? branchA.ConsumePeak() : capPeak,
+            PeakB: branchB is not null ? branchB.ConsumePeak() : capPeak,
+            RmsA: branchA is not null ? branchA.ConsumeRms() : capRms,
+            RmsB: branchB is not null ? branchB.ConsumeRms() : capRms,
             TotalAddedLatencyMs: addedLatency,
-            BufferFillPercentA: branchA.RingBuffer.FillPercent,
-            BufferFillPercentB: branchB.RingBuffer.FillPercent,
-            UnderrunsA: branchA.Dropouts,
-            UnderrunsB: branchB.Dropouts));
+            BufferFillPercentA: branchA?.RingBuffer.FillPercent ?? 0,
+            BufferFillPercentB: branchB?.RingBuffer.FillPercent ?? 0,
+            UnderrunsA: branchA?.Dropouts ?? 0,
+            UnderrunsB: branchB?.Dropouts ?? 0));
     }
 
     private void StopInternal()

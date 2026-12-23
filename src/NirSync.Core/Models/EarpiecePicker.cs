@@ -19,4 +19,20 @@ public static class EarpiecePicker
             ?? outputs.FirstOrDefault(d => d.Id != a?.Id);
         return (a, b);
     }
+
+    /// <summary>
+    /// Chooses the audio source to capture from: honours a saved device if still connected,
+    /// then prefers a virtual cable, then a wired/built-in speaker (avoiding Bluetooth earbuds
+    /// so both earpieces can receive delayed audio), then Windows default.
+    /// </summary>
+    public static AudioDeviceInfo? PickSource(
+        IReadOnlyList<AudioDeviceInfo> outputs, string? wantedSource)
+    {
+        return outputs.FirstOrDefault(d => d.Id == wantedSource)
+            ?? outputs.FirstOrDefault(d => d.IsVirtualCable)
+            ?? outputs.FirstOrDefault(d => !d.IsBluetooth && !d.IsLikelyHandsFree && d.IsDefault)
+            ?? outputs.FirstOrDefault(d => !d.IsBluetooth && !d.IsLikelyHandsFree)
+            ?? outputs.FirstOrDefault(d => d.IsDefault)
+            ?? outputs.FirstOrDefault();
+    }
 }

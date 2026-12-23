@@ -192,10 +192,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ReplaceIfChanged(RenderDevices, renders);
             ReplaceIfChanged(CaptureDevices, captures);
 
-            SelectedCaptureDevice = renders.FirstOrDefault(d => d.Id == captureId)
-                ?? renders.FirstOrDefault(d => d.IsVirtualCable)
-                ?? renders.FirstOrDefault(d => d.IsDefault)
-                ?? renders.FirstOrDefault();
+            SelectedCaptureDevice = EarpiecePicker.PickSource(renders, captureId);
 
             (SelectedDeviceA, SelectedDeviceB) = EarpiecePicker.Pick(renders, deviceAId, deviceBId);
 
