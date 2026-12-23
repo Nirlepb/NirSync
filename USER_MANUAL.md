@@ -2,6 +2,8 @@
 
 Welcome to **NirSync**! This manual walks you through installing, setting up, syncing two wireless earpieces, saving profiles, and fixing common issues.
 
+> **Prefer watching?** Check out the **[2-minute Video Tutorial (MP4)](docs/NirSync-Tutorial.mp4)** for a narrated walkthrough of every step below.
+
 ---
 
 ## Table of Contents

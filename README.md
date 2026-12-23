@@ -75,7 +75,7 @@ dotnet run --project src/NirSync.Probe
 dotnet run --project src/NirSync.App
 ```
 
-For complete step-by-step setup, silent **VB-Cable** routing, auto-sync tips, and troubleshooting, read the full **[User Manual →](USER_MANUAL.md)**.
+For complete step-by-step setup, silent **VB-Cable** routing, auto-sync tips, and troubleshooting, read the full **[User Manual →](USER_MANUAL.md)** or watch the **[2-minute Video Tutorial →](docs/NirSync-Tutorial.mp4)**.
 
 ---
 
