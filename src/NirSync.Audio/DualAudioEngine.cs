@@ -166,6 +166,15 @@ public sealed class DualAudioEngine : IAudioEngine
                         : string.Empty;
                 StatusChanged?.Invoke(this, $"Streaming live ({_captureSampleRate} Hz, {_bufferLatencyMs} ms){modeNote}");
             }
+            catch (COMException ex) when ((uint)ex.HResult == 0x8889000F)
+            {
+                StopInternal();
+                throw new InvalidOperationException(
+                    "Windows could not open this Bluetooth audio endpoint (0x8889000F). " +
+                    "Your Bluetooth adapter may only support one stereo A2DP stream at a time, or one earpiece needs to be reconnected. " +
+                    "Try reconnecting the earpieces, or pair 1 Bluetooth + 1 wired/USB device.",
+                    ex);
+            }
             catch
             {
                 StopInternal();
