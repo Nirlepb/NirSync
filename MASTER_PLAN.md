@@ -1,8 +1,5 @@
 # NirSync — Master Build Plan (Resumable Blueprint)
 
-> **Purpose:** Single source of truth for building **NirSync** in small, shippable pieces.
-> If tokens run out or you switch accounts, open the workspace `C:\Users\nirle\.gemini\antigravity\scratch\NirSync`, read this file, find the next unchecked piece below, and paste the **Resume Prompt**.
-
 ---
 
 ## 1. Project Snapshot
