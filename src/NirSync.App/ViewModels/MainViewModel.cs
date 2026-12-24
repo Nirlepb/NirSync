@@ -31,6 +31,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private string? _wantedBId;
     private string? _wantedMicId;
     private bool _selectingAutomatically = true;
+    private bool _pickedEarpieceByHand;
 
     public ObservableCollection<AudioDeviceInfo> RenderDevices { get; } = [];
     public ObservableCollection<AudioDeviceInfo> CaptureDevices { get; } = [];
@@ -47,6 +48,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _statusText = "Ready";
     [ObservableProperty] private string _warningBanner = string.Empty;
     [ObservableProperty] private bool _hasWarning;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWarningFix), nameof(WarningFixText))]
+    private SetupFix _warningFix;
 
     // Positive => delay A; Negative => delay B
     [ObservableProperty] private double _offsetMs;
@@ -76,6 +81,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public Task EngineSwitch => _engineSwitch;
 
     public bool HasOffset => Math.Abs(OffsetMs) >= 0.05;
+    public bool HasWarningFix => WarningFix != SetupFix.None;
+    public string WarningFixText => WarningFix == SetupFix.BluetoothSettings ? "Open Bluetooth settings" : "Open sound settings";
     public bool HasNoProfiles => Profiles.Count == 0;
     public string OffsetMagnitude => Math.Abs(OffsetMs).ToString("F1");
     public string OffsetSummary => !HasOffset
@@ -141,10 +148,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     partial void OnPlayOpeningAnimationChanged(bool value) => QueueSave();
     partial void OnBalanceAChanged(double value) => _engine.BalanceA = (float)(value / 100.0);
     partial void OnBalanceBChanged(double value) => _engine.BalanceB = (float)(value / 100.0);
-    partial void OnSelectedDeviceAChanged(AudioDeviceInfo? value) => OnDeviceSelected(value, ref _wantedAId);
-    partial void OnSelectedDeviceBChanged(AudioDeviceInfo? value) => OnDeviceSelected(value, ref _wantedBId);
+    partial void OnSelectedDeviceAChanged(AudioDeviceInfo? value) => OnEarpieceSelected(value, ref _wantedAId);
+    partial void OnSelectedDeviceBChanged(AudioDeviceInfo? value) => OnEarpieceSelected(value, ref _wantedBId);
     partial void OnSelectedCaptureDeviceChanged(AudioDeviceInfo? value) => OnDeviceSelected(value, ref _wantedCaptureId);
     partial void OnSelectedMicDeviceChanged(AudioDeviceInfo? value) => OnDeviceSelected(value, ref _wantedMicId);
+
+    private void OnEarpieceSelected(AudioDeviceInfo? device, ref string? wantedId)
+    {
+        if (!_selectingAutomatically && device is not null) _pickedEarpieceByHand = true;
+        OnDeviceSelected(device, ref wantedId);
+    }
 
     private void OnDeviceSelected(AudioDeviceInfo? device, ref string? wantedId)
     {
@@ -194,7 +207,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             SelectedCaptureDevice = EarpiecePicker.PickSource(renders, captureId);
 
-            (SelectedDeviceA, SelectedDeviceB) = EarpiecePicker.Pick(renders, deviceAId, deviceBId);
+            (SelectedDeviceA, SelectedDeviceB) = EarpiecePicker.Pick(renders, deviceAId, deviceBId,
+                speakerCanGiveWay: !IsRunning && !_pickedEarpieceByHand);
 
             SelectedMicDevice = captures.FirstOrDefault(d => d.Id == micId)
                 ?? captures.FirstOrDefault(d => !d.IsBluetooth && !d.IsLikelyHandsFree && !d.IsVirtualCable)
@@ -291,7 +305,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             IsRunning = false;
-            StatusText = $"Failed to start: {ex.Message}";
+            StatusText = "Couldn't start";
             ShowWarning($"Could not start dual output: {ex.Message}");
         }
         finally
@@ -412,21 +426,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        StatusText = "Playing test chime on Earpiece A (440 Hz)…";
+        StatusText = "Playing a chime on Earpiece A…";
         try
         {
             var (deviceA, deviceB) = (SelectedDeviceA, SelectedDeviceB);
             await Task.Run(() => CalibrationRunner.PlayTestToneAsync(deviceA.Id, 440.0, 500));
             if (deviceB is not null && deviceB.Id != deviceA.Id)
             {
-                StatusText = "Playing test chime on Earpiece B (554 Hz)…";
+                StatusText = "Playing a chime on Earpiece B…";
                 await Task.Delay(120);
                 await Task.Run(() => CalibrationRunner.PlayTestToneAsync(deviceB.Id, 554.37, 500));
-                StatusText = "Test chimes complete — did you hear A then B cleanly?";
+                StatusText = "Did you hear a chime on A, then on B?";
             }
             else
             {
-                StatusText = "Earpiece A test chime played. Connect a second device for B.";
+                StatusText = "Played a chime on Earpiece A. Connect a second device for B.";
             }
         }
         catch (Exception ex)
@@ -436,18 +450,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void OpenSoundSettings()
+    private void OpenSoundSettings() => OpenWindowsSettings("ms-settings:sound");
+
+    [RelayCommand]
+    private void FixWarning() =>
+        OpenWindowsSettings(WarningFix == SetupFix.BluetoothSettings ? "ms-settings:bluetooth" : "ms-settings:sound");
+
+    private void OpenWindowsSettings(string page)
     {
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:sound")
-            {
-                UseShellExecute = true
-            });
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page) { UseShellExecute = true });
         }
         catch (Exception ex)
         {
-            ShowWarning($"Could not open Windows Sound Settings: {ex.Message}");
+            ShowWarning($"Could not open Windows Settings: {ex.Message}");
         }
     }
 
@@ -458,7 +475,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             System.Windows.Clipboard.SetText(DiagnosticText);
-            StatusText = "Diagnostic report copied to clipboard.";
+            StatusText = "Diagnostic report copied";
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {
@@ -497,26 +514,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void EvaluateWarnings()
     {
-        var warnings = new List<string>();
-        if (SelectedDeviceA?.IsLikelyHandsFree == true || SelectedDeviceB?.IsLikelyHandsFree == true)
-            warnings.Add("An earpiece is in call mode, which sounds poor. Pick its stereo entry instead.");
-        if (SelectedDeviceA is not null && SelectedDeviceB is not null &&
-            SelectedDeviceA.SampleRate != SelectedDeviceB.SampleRate)
-            warnings.Add($"Sample rates differ ({SelectedDeviceA.SampleRate} vs {SelectedDeviceB.SampleRate} Hz), so NirSync is converting one of them.");
-        if (SelectedMicDevice is not null && (SelectedMicDevice.IsBluetooth || SelectedMicDevice.IsLikelyHandsFree))
-            warnings.Add("The Auto-Sync microphone looks like Bluetooth. Pick your laptop's built-in one so your earpieces stay in stereo.");
-        if (SelectedCaptureDevice is not null && !SelectedCaptureDevice.IsVirtualCable &&
-            (SelectedCaptureDevice.Id == SelectedDeviceA?.Id || SelectedCaptureDevice.Id == SelectedDeviceB?.Id))
-            warnings.Add("Your audio source is also one of the earpieces, so NirSync can't delay that one. To adjust both, choose a source that isn't an earpiece, such as VB-Cable.");
-
-        WarningBanner = string.Join("\n", warnings);
-        HasWarning = warnings.Count > 0;
+        var advice = SetupAdvice.For(RenderDevices, SelectedCaptureDevice, SelectedDeviceA, SelectedDeviceB, SelectedMicDevice);
+        ShowNotice(advice.Message, advice.Fix);
     }
 
-    public void ShowWarning(string message)
+    public void ShowWarning(string message) => ShowNotice(message, SetupFix.None);
+
+    private void ShowNotice(string message, SetupFix fix)
     {
         WarningBanner = message;
-        HasWarning = true;
+        HasWarning = message.Length > 0;
+        WarningFix = fix;
     }
 
     private void UpdateAddedLatency()

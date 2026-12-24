@@ -8,7 +8,7 @@
     <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-0078D4?style=flat-square" />
     <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square" />
     <img alt="Version" src="https://img.shields.io/badge/release-v0.5.6-34D399?style=flat-square" />
-    <img alt="Tests" src="https://img.shields.io/badge/tests-49%20passing-10B981?style=flat-square" />
+    <img alt="Tests" src="https://img.shields.io/badge/tests-61%20passing-10B981?style=flat-square" />
     <img alt="License" src="https://img.shields.io/badge/license-all%20rights%20reserved-5BA4FF?style=flat-square" />
   </p>
 

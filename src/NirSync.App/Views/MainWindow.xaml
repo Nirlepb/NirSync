@@ -116,14 +116,18 @@
                         <ColumnDefinition Width="26"/>
                         <ColumnDefinition/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" HorizontalAlignment="Left" VerticalAlignment="Top"
-                               Margin="0,1,0,0" Foreground="{DynamicResource WarningBrush}"/>
+                    <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                               Foreground="{DynamicResource WarningBrush}"/>
                     <TextBlock Grid.Column="1" Text="{Binding WarningBanner}" Style="{StaticResource Caption}"
                                Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" LineHeight="17"
-                               AutomationProperties.LiveSetting="Polite"/>
-                    <Button Grid.Column="2" Content="&#xE711;" Style="{StaticResource IconButton}" FontSize="10" Width="24" Height="24"
-                            VerticalAlignment="Top" Margin="8,-3,0,0" Command="{Binding DismissWarningCommand}"
+                               VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                    <Button Grid.Column="2" Content="{Binding WarningFixText}" Style="{StaticResource PlainButton}"
+                            VerticalAlignment="Center" Margin="16,0,0,0" Command="{Binding FixWarningCommand}"
+                            Visibility="{Binding HasWarningFix, Converter={StaticResource BoolToVis}}"/>
+                    <Button Grid.Column="3" Content="&#xE711;" Style="{StaticResource IconButton}" FontSize="10" Width="24" Height="24"
+                            VerticalAlignment="Center" Margin="8,0,0,0" Command="{Binding DismissWarningCommand}"
                             AutomationProperties.Name="Dismiss"/>
                 </Grid>
             </Grid>
