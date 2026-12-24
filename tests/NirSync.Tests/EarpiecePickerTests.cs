@@ -81,4 +81,17 @@ public class EarpiecePickerTests
         Assert.Null(EarpiecePicker.FindUnusedEarbuds([Speakers, Buds, CallMode], Buds, Speakers));
         Assert.Null(EarpiecePicker.FindUnusedEarbuds([Speakers], Speakers, null));
     }
+
+    [Fact]
+    public void PickSource_PrefersVirtualCableThenWiredSpeakersOverBluetoothDefault()
+    {
+        var btDefault = Device("bt") with { IsBluetooth = true, IsDefault = true };
+        var cable = Device("cable") with { IsVirtualCable = true };
+
+        Assert.Equal(cable, EarpiecePicker.PickSource([btDefault, Speakers, cable], null));
+        Assert.Equal(Speakers, EarpiecePicker.PickSource([btDefault, Speakers], null));
+        Assert.Equal(btDefault, EarpiecePicker.PickSource([btDefault, Speakers], "bt"));
+        Assert.Equal(btDefault, EarpiecePicker.PickSource([btDefault], null));
+        Assert.Null(EarpiecePicker.PickSource([], "missing"));
+    }
 }

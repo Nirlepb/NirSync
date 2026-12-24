@@ -1,0 +1,123 @@
+1
+00:00:00,000 --> 00:00:01,135
+Welcome to NirSync!
+
+2
+00:00:01,135 --> 00:00:09,860
+NirSync is a free Windows app that plays one laptop's audio on two earpieces at the same time, locked in sync, so two friends can listen together.
+
+3
+00:00:10,510 --> 00:00:16,153
+First, open the NirSync Releases page on GitHub and download NirSync Setup version 0.
+
+4
+00:00:16,153 --> 00:00:16,285
+5.
+
+5
+00:00:16,285 --> 00:00:16,418
+6.
+
+6
+00:00:16,418 --> 00:00:21,264
+If Windows shows a SmartScreen warning, click More info, then Run anyway.
+
+7
+00:00:21,264 --> 00:00:24,252
+Install it with the desktop shortcut checked.
+
+8
+00:00:24,252 --> 00:00:26,310
+If prompted, install the free .
+
+9
+00:00:26,310 --> 00:00:27,770
+NET 8 Desktop Runtime.
+
+10
+00:00:28,420 --> 00:00:34,684
+Next, connect both earpieces in Windows Bluetooth Settings, then click Refresh inside NirSync.
+
+11
+00:00:34,684 --> 00:00:40,416
+Always pick the 48 kHz stereo entries, and skip any Hands-Free or 16 kHz mono options.
+
+12
+00:00:40,416 --> 00:00:47,280
+If your laptop's Bluetooth blocks two earbuds at once, use one Bluetooth plus one wired or USB headset.
+
+13
+00:00:47,930 --> 00:00:50,008
+This is the most important step.
+
+14
+00:00:50,008 --> 00:00:56,046
+Open Windows Sound Settings and set your output to Speakers at low volume, without muting it.
+
+15
+00:00:56,046 --> 00:01:02,215
+Or install the free VB-Cable driver and pick CABLE Input for completely silent laptop speakers.
+
+16
+00:01:02,215 --> 00:01:06,630
+Then select that exact same device under Play audio from in NirSync.
+
+17
+00:01:07,280 --> 00:01:09,329
+Here is the NirSync studio window.
+
+18
+00:01:09,329 --> 00:01:17,466
+Earpiece A is on the left in blue, Earpiece B is on the right in orange, each with its own volume, mute, and left-right balance slider.
+
+19
+00:01:17,466 --> 00:01:20,721
+Play audio from sits at the bottom next to Start Sync.
+
+20
+00:01:20,721 --> 00:01:24,940
+Click Start Sync, play YouTube or Spotify, and both meters come alive.
+
+21
+00:01:25,590 --> 00:01:29,192
+If one earpiece plays slightly ahead, adjust the delay dial.
+
+22
+00:01:29,192 --> 00:01:31,474
+If A is first, nudge right to delay A.
+
+23
+00:01:31,474 --> 00:01:33,695
+If B is first, nudge left to delay B.
+
+24
+00:01:33,695 --> 00:01:41,380
+Or click Auto-Sync, select your laptop's built-in microphone, never a Bluetooth mic, and hold each earpiece close when prompted.
+
+25
+00:01:42,030 --> 00:01:48,358
+Once both earpieces sound like one crisp source, save them under Saved pairs so next time takes two clicks.
+
+26
+00:01:48,358 --> 00:01:53,207
+Closing the window while syncing keeps NirSync running quietly in the system tray.
+
+27
+00:01:53,207 --> 00:01:58,470
+And if you ever hear crackling, bump Buffer latency from 60 up to 80 or 120 milliseconds.
+
+28
+00:01:59,120 --> 00:01:59,787
+That's it!
+
+29
+00:01:59,787 --> 00:02:03,457
+You're ready to share movies and music in perfect sync.
+
+30
+00:02:03,457 --> 00:02:06,526
+Download the latest version anytime at github.
+
+31
+00:02:06,526 --> 00:02:07,860
+com/Nirlepb/NirSync.
