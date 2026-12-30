@@ -23,6 +23,7 @@ public sealed record AudioDeviceInfo
     public bool IsBluetooth { get; init; }
     public bool IsLikelyHandsFree { get; init; }
     public bool IsVirtualCable { get; init; }
+    public string ConnectionType { get; init; } = string.Empty;
 
     public string DisplayName
     {

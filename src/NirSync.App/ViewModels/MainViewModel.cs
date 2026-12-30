@@ -47,6 +47,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _statusText = "Ready";
     [ObservableProperty] private string _warningBanner = string.Empty;
     [ObservableProperty] private bool _hasWarning;
+    [ObservableProperty] private string _warningActionText = string.Empty;
+    [ObservableProperty] private bool _hasWarningAction;
+    private Action? _warningAction;
 
     // Positive => delay A; Negative => delay B
     [ObservableProperty] private double _offsetMs;
@@ -323,7 +326,43 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void ResetDelay() => OffsetMs = 0;
 
     [RelayCommand]
-    private void DismissWarning() => HasWarning = false;
+    private void DismissWarning()
+    {
+        HasWarning = false;
+        ClearWarningAction();
+    }
+
+    [RelayCommand]
+    private void RunWarningAction()
+    {
+        var action = _warningAction;
+        ClearWarningAction();
+        action?.Invoke();
+    }
+
+    private void ClearWarningAction()
+    {
+        _warningAction = null;
+        WarningActionText = string.Empty;
+        HasWarningAction = false;
+    }
+
+    private void SetWarningAction(string label, Action action)
+    {
+        WarningActionText = label;
+        _warningAction = action;
+        HasWarningAction = true;
+    }
+
+    private async Task SwitchCaptureToAsync(AudioDeviceInfo target)
+    {
+        SelectedCaptureDevice = target;
+        if (IsRunning)
+        {
+            await StopEngineAsync();
+            await StartEngineAsync();
+        }
+    }
 
     [RelayCommand]
     private void SaveCurrentProfile()
@@ -498,8 +537,39 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void EvaluateWarnings()
     {
         var warnings = new List<string>();
-        if (SelectedDeviceA?.IsLikelyHandsFree == true || SelectedDeviceB?.IsLikelyHandsFree == true)
-            warnings.Add("An earpiece is in call mode, which sounds poor. Pick its stereo entry instead.");
+        ClearWarningAction();
+
+        var defaultRender = RenderDevices.FirstOrDefault(d => d.IsDefault);
+
+        // Highest-priority fix: Windows output mismatch causes silent flat meters for new users
+        if (SelectedCaptureDevice is not null && defaultRender is not null &&
+            SelectedCaptureDevice.Id != defaultRender.Id)
+        {
+            warnings.Add($"Windows is playing on {DeviceLabel.Title(defaultRender)}, not {DeviceLabel.Title(SelectedCaptureDevice)}. Switch to hear both earpieces.");
+            SetWarningAction("Match Windows", () => _ = SwitchCaptureToAsync(defaultRender));
+        }
+
+        // HFP call-mode check with 1-click stereo twin fix
+        var hfpA = SelectedDeviceA?.IsLikelyHandsFree == true ? SelectedDeviceA : null;
+        var hfpB = SelectedDeviceB?.IsLikelyHandsFree == true ? SelectedDeviceB : null;
+        if (hfpA is not null || hfpB is not null)
+        {
+            warnings.Add("An earpiece is in call mode (low quality). Pick its stereo entry instead.");
+            if (!HasWarningAction)
+            {
+                var hfp = hfpA ?? hfpB!;
+                var stereo = EarpiecePicker.FindStereoMatch(RenderDevices, hfp);
+                if (stereo is not null)
+                {
+                    SetWarningAction("Use stereo", () =>
+                    {
+                        if (hfpA is not null) SelectedDeviceA = stereo;
+                        else SelectedDeviceB = stereo;
+                    });
+                }
+            }
+        }
+
         if (SelectedDeviceA is not null && SelectedDeviceB is not null &&
             SelectedDeviceA.SampleRate != SelectedDeviceB.SampleRate)
             warnings.Add($"Sample rates differ ({SelectedDeviceA.SampleRate} vs {SelectedDeviceB.SampleRate} Hz), so NirSync is converting one of them.");
@@ -507,14 +577,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             warnings.Add("The Auto-Sync microphone looks like Bluetooth. Pick your laptop's built-in one so your earpieces stay in stereo.");
         if (SelectedCaptureDevice is not null && !SelectedCaptureDevice.IsVirtualCable &&
             (SelectedCaptureDevice.Id == SelectedDeviceA?.Id || SelectedCaptureDevice.Id == SelectedDeviceB?.Id))
-            warnings.Add("Your audio source is also one of the earpieces, so NirSync can't delay that one. To adjust both, choose a source that isn't an earpiece, such as VB-Cable.");
+        {
+            warnings.Add("Mirror mode: both play now! To adjust delay on both, set Windows output to Speakers or VB-Cable.");
+            if (!HasWarningAction)
+                SetWarningAction("Sound settings", OpenSoundSettings);
+        }
 
         WarningBanner = string.Join("\n", warnings);
         HasWarning = warnings.Count > 0;
+
+        if (!IsRunning && !IsStarting)
+        {
+            StatusText = RenderDevices.Count < 2
+                ? "Connect a second earpiece or headset to begin"
+                : "Ready — press Start Sync and play any audio";
+        }
     }
 
     public void ShowWarning(string message)
     {
+        ClearWarningAction();
         WarningBanner = message;
         HasWarning = true;
     }

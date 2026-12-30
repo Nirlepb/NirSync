@@ -7,8 +7,8 @@
   <p>
     <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-0078D4?style=flat-square" />
     <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square" />
-    <img alt="Version" src="https://img.shields.io/badge/release-v0.5.6-34D399?style=flat-square" />
-    <img alt="Tests" src="https://img.shields.io/badge/tests-49%20passing-10B981?style=flat-square" />
+    <img alt="Version" src="https://img.shields.io/badge/release-v0.6.0-34D399?style=flat-square" />
+    <img alt="Tests" src="https://img.shields.io/badge/tests-69%20passing-10B981?style=flat-square" />
     <img alt="License" src="https://img.shields.io/badge/license-all%20rights%20reserved-5BA4FF?style=flat-square" />
   </p>
 
@@ -54,6 +54,8 @@ Windows normally sends audio to **one** output device at a time. Its built-in Sh
 - **Dual WASAPI Engine** — Streams one audio source to two outputs simultaneously (`Bluetooth + Bluetooth`, `Bluetooth + Wired/USB`, or two USB DACs) with independent **volume**, **mute**, **L/R balance**, and live gradient VU meters.
 - **Zero-Alloc Real-Time DSP** — Lock-free ring buffer with pre-buffering, smooth crossfade delay line (`-500 ms` to `+500 ms`, click-free live dragging), automatic sample-rate resampling (`44.1 kHz` ↔ `48 kHz`), `tanh` soft limiter, and Windows MMCSS `Pro Audio` thread priority.
 - **Automatic HFP Guard** — Detects hidden `16 kHz / 1ch` Bluetooth Hands-Free endpoints (even when Windows gives them the same name as stereo endpoints) and warns before opening a Bluetooth mic.
+- **Universal Compatibility (Any Brand)** — Real Windows PnP enumerator detection (`BTHENUM` / `BTHHFENUM` / `USB` / `HDAUDIO` / `INTELAUDIO`), 16/24/32-bit PCM & float capture decoding, and an automatic **4-tier output fallback** (`WASAPI` → `WASAPI Poll` → `WASAPI Safe 100 ms` → `WaveOutEvent`) so Bluetooth, wired 3.5 mm, USB DACs, and HDMI devices from any company work smoothly.
+- **1-Click Setup & Fixes for New Users** — Automatically matches Windows' active output on fresh launch (no silent flat meters!), plus inline **1-click fix buttons** (**`Match Windows`**, **`Use stereo`**, **`Sound settings`**) and a beginner-friendly **Quick Guide** with direct **VB-Cable** and **Watch video** buttons.
 - **Mirror Mode Feedback Guard** — Prevents screeching echo automatically if your capture source matches one of your target outputs.
 - **Log-Chirp Auto-Sync Wizard** — Plays Hann-windowed log-swept chirps (`250 Hz–5.5 kHz`) one earpiece at a time, correlates via radix-2 FFT with parabolic sub-sample precision, and rejects room-noise outliers with MAD median filtering.
 - **Saved Pair Profiles** — Save delays, volumes, and mute states for each pair of earpieces and reload them in one click.
@@ -65,13 +67,13 @@ Windows normally sends audio to **one** output device at a time. Its built-in Sh
 ## Quick Start
 
 ### Option 1 — Install (Recommended)
-1. Download and run **`NirSync-Setup-0.5.6.exe`** (from Releases, or build it locally with [`build_release.ps1`](build_release.ps1)).
+1. Download and run **`NirSync-Setup-0.6.0.exe`** (from Releases, or build it locally with [`build_release.ps1`](build_release.ps1)).
 2. Check **Create a desktop shortcut** and launch **NirSync**.
 
 > **Windows warns you about the installer?** It is not code-signed yet, so SmartScreen may show "Windows protected your PC". If you downloaded it from the [NirSync Releases page](https://github.com/Nirlepb/NirSync/releases), click **More info → Run anyway**. If the message names a virus or threat, do not run the file; [open an issue](https://github.com/Nirlepb/NirSync/issues) instead.
 
 ### Option 2 — Portable Zip
-Unzip **`NirSync-Portable-0.5.6.zip`** and double-click `app\NirSync.exe`.
+Unzip **`NirSync-Portable-0.6.0.zip`** and double-click `app\NirSync.exe`.
 
 ### Option 3 — Build from Source
 Requires Windows 10/11 and the **.NET 8 SDK**.
@@ -142,7 +144,7 @@ Have you tested another laptop + earpiece combo? Click **Settings → Copy diagn
 
 ---
 
-## Known Limitations (v0.5.6)
+## Known Limitations (v0.6.0)
 
 - **Windows only** — macOS, Linux, and Android are out of scope for v1.
 - **Adapter support varies** — Some older Bluetooth adapters cannot stream A2DP stereo to two classic Bluetooth earpieces simultaneously. Run `NirSync.Probe` first (Bluetooth + Wired/USB works on any PC).

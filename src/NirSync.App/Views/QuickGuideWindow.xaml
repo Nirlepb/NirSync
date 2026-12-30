@@ -4,7 +4,7 @@
         Title="How to use NirSync"
         Icon="pack://application:,,,/Assets/nirsync.ico"
         Style="{StaticResource GlassWindow}"
-        Width="540" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        Width="560" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
     <Window.Resources>
         <Style x:Key="Number" TargetType="TextBlock" BasedOn="{StaticResource Heading}">
@@ -16,40 +16,51 @@
             <Setter Property="Foreground" Value="{DynamicResource InkSecondaryBrush}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="LineHeight" Value="19"/>
-            <Setter Property="Margin" Value="0,3,0,20"/>
+            <Setter Property="Margin" Value="0,3,0,18"/>
         </Style>
     </Window.Resources>
     <StackPanel Margin="28,14,28,24">
-        <TextBlock Text="How to use NirSync" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Margin="0,24,0,20"/>
+        <TextBlock Text="How to use NirSync" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Margin="0,24,0,6"/>
+        <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,18"
+                   Text="Works with Bluetooth, wired 3.5 mm, USB headsets and DACs from any brand."/>
+
         <DockPanel>
             <TextBlock Text="1" Style="{StaticResource Number}"/>
             <StackPanel>
                 <TextBlock Text="Connect both earpieces" Style="{StaticResource Heading}"/>
-                <TextBlock Style="{StaticResource Detail}" Text="Pair them in Windows Bluetooth settings, then choose one as Earpiece A and the other as Earpiece B. Skip entries marked as call mode."/>
+                <TextBlock Style="{StaticResource Detail}" Text="Pair your two devices in Windows settings, then pick one as Earpiece A (blue) and the other as Earpiece B (orange). Always choose stereo entries and skip call mode (HFP)."/>
             </StackPanel>
         </DockPanel>
         <DockPanel>
             <TextBlock Text="2" Style="{StaticResource Number}"/>
             <StackPanel>
-                <TextBlock Text="Choose where audio plays from" Style="{StaticResource Heading}"/>
-                <TextBlock Style="{StaticResource Detail}" Text="Set Windows to play through your speakers, with the volume low but not muted, and pick the same device here. For silent speakers, install the free VB-Cable and use CABLE Input."/>
+                <TextBlock Text="Press Start Sync and play audio" Style="{StaticResource Heading}"/>
+                <TextBlock Style="{StaticResource Detail}" Text="NirSync automatically matches Windows' active output so you hear both right away. For full delay control on both with silent laptop speakers, install free VB-Cable and pick CABLE Input."/>
             </StackPanel>
         </DockPanel>
         <DockPanel>
             <TextBlock Text="3" Style="{StaticResource Number}"/>
             <StackPanel>
-                <TextBlock Text="Start, then line them up" Style="{StaticResource Heading}"/>
-                <TextBlock Style="{StaticResource Detail}" Text="Press Start Sync and play something. Drag the dial until both earpieces sound like one, or let Auto-Sync measure it with your laptop's microphone."/>
+                <TextBlock Text="Line them up" Style="{StaticResource Heading}"/>
+                <TextBlock Style="{StaticResource Detail}" Text="Drag the dial until both sound like one (right delays A, left delays B), or click Auto-Sync and hold each earpiece close to your laptop's built-in microphone."/>
             </StackPanel>
         </DockPanel>
         <DockPanel>
             <TextBlock Text="4" Style="{StaticResource Number}"/>
             <StackPanel>
                 <TextBlock Text="Save the pair" Style="{StaticResource Heading}"/>
-                <TextBlock Style="{StaticResource Detail}" Text="Open Saved pairs and press Save. Next time, one click brings back the devices, timing and volume. Closing the window while syncing keeps NirSync running in the system tray."/>
+                <TextBlock Style="{StaticResource Detail}" Text="Open Saved pairs and save your timing and volume. Closing the window while syncing keeps NirSync running quietly in the system tray."/>
             </StackPanel>
         </DockPanel>
-        <Button Content="Done" Style="{StaticResource ActionButton}" HorizontalAlignment="Right" MinWidth="96"
-                Click="OnCloseClick" IsDefault="True" IsCancel="True"/>
+
+        <DockPanel Margin="0,4,0,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Sound settings" Style="{StaticResource PlainButton}" Click="OnSoundSettingsClick" Margin="0,0,6,0"/>
+                <Button Content="Get VB-Cable" Style="{StaticResource PlainButton}" Click="OnVbCableClick" Margin="0,0,6,0"/>
+                <Button Content="Watch video" Style="{StaticResource PlainButton}" Click="OnWatchVideoClick"/>
+            </StackPanel>
+            <Button Content="Done" Style="{StaticResource ActionButton}" HorizontalAlignment="Right" MinWidth="92"
+                    Click="OnCloseClick" IsDefault="True" IsCancel="True"/>
+        </DockPanel>
     </StackPanel>
 </Window>

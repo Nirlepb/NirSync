@@ -157,7 +157,12 @@ public sealed class CalibrationRunner : ISyncService
         await Task.Delay(PreChirpSilenceMs, cancellationToken).ConfigureAwait(false);
 
         var outRate = 48000;
-        try { outRate = outputDevice.AudioClient.MixFormat.SampleRate; } catch { }
+        try
+        {
+            using var client = outputDevice.AudioClient;
+            outRate = client.MixFormat.SampleRate;
+        }
+        catch { }
         var playChirp = ChirpGenerator.GenerateLogChirp(outRate, amplitude: 0.72f);
 
         // Play mono chirp duplicated to stereo
@@ -168,12 +173,10 @@ public sealed class CalibrationRunner : ISyncService
             stereo[i * 2 + 1] = playChirp[i];
         }
 
-        using var outStream = new WasapiOut(outputDevice, AudioClientShareMode.Shared, useEventSync: true, latency: 40);
-        outStream.Init(new FloatArraySampleProvider(stereo, outRate, 2));
+        using var outStream = AudioOutputFactory.Open(outputDevice, new FloatArraySampleProvider(stereo, outRate, 2), latencyMs: 40);
         outStream.Play();
 
         var recorded = await recTask.ConfigureAwait(false);
-        try { outStream.Stop(); } catch { }
 
         // Reference chirp MUST match the microphone's sample rate for exact lag math
         var refChirp = ChirpGenerator.GenerateLogChirp(recorded.SampleRate, amplitude: 0.72f);
@@ -192,16 +195,17 @@ public sealed class CalibrationRunner : ISyncService
         var fmt = capture.WaveFormat;
         var sampleRate = fmt.SampleRate;
         var channels = Math.Max(1, fmt.Channels);
+        var scratch = Array.Empty<float>();
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         capture.DataAvailable += (_, e) =>
         {
-            var raw = DecodeToFloat(e.Buffer, e.BytesRecorded, fmt);
-            for (var i = 0; i + channels <= raw.Length; i += channels)
+            var count = AudioFormatConverter.ConvertToFloat(e.Buffer, e.BytesRecorded, fmt, ref scratch);
+            for (var i = 0; i + channels <= count; i += channels)
             {
                 float sum = 0f;
                 for (var c = 0; c < channels; c++)
-                    sum += raw[i + c];
+                    sum += scratch[i + c];
                 samples.Add(sum / channels);
             }
         };
@@ -224,25 +228,6 @@ public sealed class CalibrationRunner : ISyncService
         return (samples.ToArray(), sampleRate);
     }
 
-    private static float[] DecodeToFloat(byte[] buffer, int bytesRecorded, WaveFormat fmt)
-    {
-        if (fmt.Encoding == WaveFormatEncoding.IeeeFloat && fmt.BitsPerSample == 32)
-        {
-            var arr = new float[bytesRecorded / 4];
-            Buffer.BlockCopy(buffer, 0, arr, 0, arr.Length * 4);
-            return arr;
-        }
-        if (fmt.Encoding == WaveFormatEncoding.Pcm && fmt.BitsPerSample == 16)
-        {
-            var count = bytesRecorded / 2;
-            var arr = new float[count];
-            for (var i = 0; i < count; i++)
-                arr[i] = BitConverter.ToInt16(buffer, i * 2) / 32768f;
-            return arr;
-        }
-        return [];
-    }
-
     /// <summary>
     /// Plays a gentle, Hann-tapered sine chime on the specified output device for quick ear checks.
     /// </summary>
@@ -256,7 +241,12 @@ public sealed class CalibrationRunner : ISyncService
         using var enumerator = new MMDeviceEnumerator();
         using var device = enumerator.GetDevice(outputDeviceId);
         var rate = 48000;
-        try { rate = device.AudioClient.MixFormat.SampleRate; } catch { }
+        try
+        {
+            using var client = device.AudioClient;
+            rate = client.MixFormat.SampleRate;
+        }
+        catch { }
 
         var frames = Math.Max(64, (int)Math.Round(rate * durationMs / 1000.0));
         var fade = Math.Max(32, frames / 8);
@@ -271,11 +261,9 @@ public sealed class CalibrationRunner : ISyncService
             stereo[i * 2 + 1] = s;
         }
 
-        using var outStream = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: true, latency: 40);
-        outStream.Init(new FloatArraySampleProvider(stereo, rate, 2));
+        using var outStream = AudioOutputFactory.Open(device, new FloatArraySampleProvider(stereo, rate, 2), latencyMs: 40);
         outStream.Play();
-        await Task.Delay(durationMs + 100, cancellationToken).ConfigureAwait(false);
-        try { outStream.Stop(); } catch { }
+        await Task.Delay(durationMs + 120, cancellationToken).ConfigureAwait(false);
     }
 
     private sealed class FloatArraySampleProvider(float[] data, int sampleRate, int channels) : ISampleProvider

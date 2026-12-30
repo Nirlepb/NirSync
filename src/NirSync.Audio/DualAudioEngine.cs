@@ -167,19 +167,36 @@ public sealed class DualAudioEngine : IAudioEngine
                 _telemetryTimer = new Timer(EmitTelemetry, null, 50, 50);
                 IsRunning = true;
                 var modeNote = _bypassBranchA
-                    ? " (mirroring directly to B — no feedback!)"
+                    ? " (Mirror → B)"
                     : _bypassBranchB
-                        ? " (mirroring directly to A — no feedback!)"
+                        ? " (Mirror → A)"
                         : string.Empty;
-                StatusChanged?.Invoke(this, $"Streaming live ({_captureSampleRate} Hz, {_bufferLatencyMs} ms){modeNote}");
+                var backendParts = new List<string>(2);
+                if (_branchA is not null && _branchA.Backend != "WASAPI") backendParts.Add($"A:{_branchA.Backend}");
+                if (_branchB is not null && _branchB.Backend != "WASAPI") backendParts.Add($"B:{_branchB.Backend}");
+                var backendNote = backendParts.Count > 0 ? $" [{string.Join(", ", backendParts)}]" : string.Empty;
+                StatusChanged?.Invoke(this, $"Streaming live ({_captureSampleRate / 1000.0:0.#} kHz, {_bufferLatencyMs} ms){modeNote}{backendNote}");
             }
             catch (COMException ex) when ((uint)ex.HResult == 0x8889000F)
             {
                 StopInternal();
                 throw new InvalidOperationException(
-                    "Windows could not open this Bluetooth audio endpoint (0x8889000F). " +
-                    "Your Bluetooth adapter may only support one stereo A2DP stream at a time, or one earpiece needs to be reconnected. " +
-                    "Try reconnecting the earpieces, or pair 1 Bluetooth + 1 wired/USB device.",
+                    "Your Bluetooth adapter couldn't run both wireless earpieces in stereo at the same time. " +
+                    "Try reconnecting them, using another pair, or mixing 1 Bluetooth + 1 wired/USB headset (which works on every PC).",
+                    ex);
+            }
+            catch (COMException ex) when ((uint)ex.HResult == 0x88890004)
+            {
+                StopInternal();
+                throw new InvalidOperationException(
+                    "One of your audio devices was disconnected or reset by Windows. Click Refresh and try again.",
+                    ex);
+            }
+            catch (COMException ex) when ((uint)ex.HResult == 0x88890008)
+            {
+                StopInternal();
+                throw new InvalidOperationException(
+                    "One of your audio devices is using a format Windows rejected. Switch it to 48 kHz stereo in Windows Sound Settings and retry.",
                     ex);
             }
             catch
@@ -205,7 +222,7 @@ public sealed class DualAudioEngine : IAudioEngine
         if (e.BytesRecorded <= 0 || _capture is null) return;
 
         var format = _capture.WaveFormat;
-        var floatCount = ConvertToFloat(e.Buffer, e.BytesRecorded, format, ref _captureScratch);
+        var floatCount = AudioFormatConverter.ConvertToFloat(e.Buffer, e.BytesRecorded, format, ref _captureScratch);
         if (floatCount <= 0) return;
 
         var channels = Math.Max(1, format.Channels);
@@ -255,52 +272,6 @@ public sealed class DualAudioEngine : IAudioEngine
 
         _branchA?.Write(span);
         _branchB?.Write(span);
-    }
-
-    private static int ConvertToFloat(byte[] buffer, int bytesRecorded, WaveFormat format, ref float[] target)
-    {
-        if (format.Encoding == WaveFormatEncoding.IeeeFloat && format.BitsPerSample == 32)
-        {
-            var count = bytesRecorded / 4;
-            if (target.Length < count) target = new float[count];
-            Buffer.BlockCopy(buffer, 0, target, 0, count * 4);
-            return count;
-        }
-
-        if (format.Encoding == WaveFormatEncoding.Pcm && format.BitsPerSample == 16)
-        {
-            var count = bytesRecorded / 2;
-            if (target.Length < count) target = new float[count];
-            var shorts = MemoryMarshal.Cast<byte, short>(buffer.AsSpan(0, count * 2));
-            for (var i = 0; i < count; i++)
-                target[i] = shorts[i] / 32768f;
-            return count;
-        }
-
-        if (format.Encoding == WaveFormatEncoding.Pcm && format.BitsPerSample == 32)
-        {
-            var count = bytesRecorded / 4;
-            if (target.Length < count) target = new float[count];
-            var ints = MemoryMarshal.Cast<byte, int>(buffer.AsSpan(0, count * 4));
-            for (var i = 0; i < count; i++)
-                target[i] = ints[i] / 2147483648f;
-            return count;
-        }
-
-        if (format.Encoding == WaveFormatEncoding.Pcm && format.BitsPerSample == 24)
-        {
-            var count = bytesRecorded / 3;
-            if (target.Length < count) target = new float[count];
-            for (var i = 0; i < count; i++)
-            {
-                var idx = i * 3;
-                var val = (buffer[idx + 2] << 24 | buffer[idx + 1] << 16 | buffer[idx] << 8) >> 8;
-                target[i] = val / 8388608f;
-            }
-            return count;
-        }
-
-        return 0;
     }
 
     private void HandleBranchStopped(string label, StoppedEventArgs args)
@@ -372,11 +343,12 @@ public sealed class DualAudioEngine : IAudioEngine
         private const double ReserveShareOfLatency = 2.0 / 3;
 
         private readonly SteadyReader _reader;
-        private readonly WasapiOut _output;
+        private readonly OpenedAudioOutput _output;
         private readonly BranchSampleProvider _sampleProvider;
 
         public LockFreeRingBuffer RingBuffer { get; }
         public DelayLineBuffer DelayLine { get; }
+        public string Backend => _output.Backend;
 
         public float Volume { get => _sampleProvider.Volume; set => _sampleProvider.Volume = value; }
         public bool Muted { get => _sampleProvider.Muted; set => _sampleProvider.Muted = value; }
@@ -395,19 +367,8 @@ public sealed class DualAudioEngine : IAudioEngine
             _reader = new SteadyReader(RingBuffer, sourceSampleRate, Math.Max(MinReserveMs, latencyMs * ReserveShareOfLatency));
 
             _sampleProvider = new BranchSampleProvider(sourceSampleRate, _reader, DelayLine);
-            ISampleProvider pipeline = _sampleProvider;
-
-            var targetRate = sourceSampleRate;
-            try { targetRate = device.AudioClient.MixFormat.SampleRate; } catch { }
-
-            if (targetRate != sourceSampleRate && targetRate > 0)
-            {
-                pipeline = new WdlResamplingSampleProvider(pipeline, targetRate);
-            }
-
-            _output = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: true, latency: latencyMs);
+            _output = AudioOutputFactory.Open(device, _sampleProvider, latencyMs);
             _output.PlaybackStopped += (s, e) => PlaybackStopped?.Invoke(s, e);
-            _output.Init(pipeline);
         }
 
         public long Dropouts => _reader.Dropouts;
@@ -418,9 +379,8 @@ public sealed class DualAudioEngine : IAudioEngine
 
         public void Dispose()
         {
-            try { _output.Stop(); } catch { }
-            _sampleProvider.Dispose();
             _output.Dispose();
+            _sampleProvider.Dispose();
         }
     }
 

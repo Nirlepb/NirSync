@@ -44,15 +44,27 @@ public class EarpiecePickerTests
     }
 
     [Fact]
-    public void PickSource_PrefersVirtualCableThenWiredSpeakersOverBluetoothDefault()
+    public void PickSource_PrefersSavedThenDefaultVirtualCableThenWindowsDefault()
     {
         var btDefault = Device("bt") with { IsBluetooth = true, IsDefault = true };
         var cable = Device("cable") with { IsVirtualCable = true };
+        var cableDefault = cable with { IsDefault = true };
 
-        Assert.Equal(cable, EarpiecePicker.PickSource([btDefault, Speakers, cable], null));
-        Assert.Equal(Speakers, EarpiecePicker.PickSource([btDefault, Speakers], null));
-        Assert.Equal(btDefault, EarpiecePicker.PickSource([btDefault, Speakers], "bt"));
-        Assert.Equal(btDefault, EarpiecePicker.PickSource([btDefault], null));
+        Assert.Equal(cableDefault, EarpiecePicker.PickSource([btDefault, Speakers, cableDefault], null));
+        Assert.Equal(btDefault, EarpiecePicker.PickSource([btDefault, Speakers, cable], null));
+        Assert.Equal(Speakers, EarpiecePicker.PickSource([Buds, Speakers], "speakers"));
+        Assert.Equal(cable, EarpiecePicker.PickSource([Buds, cable], null));
         Assert.Null(EarpiecePicker.PickSource([], "missing"));
+    }
+
+    [Fact]
+    public void FindStereoMatch_FindsStereoTwinForHandsFreeDevice()
+    {
+        var hfp = Device("hfp") with { Name = "Headphones (Soundcore Q30)", IsBluetooth = true, IsLikelyHandsFree = true, SampleRate = 16000, Channels = 1 };
+        var stereo = Device("stereo") with { Name = "Headphones (Soundcore Q30)", IsBluetooth = true, SampleRate = 48000, Channels = 2 };
+
+        Assert.Equal(stereo, EarpiecePicker.FindStereoMatch([hfp, Speakers, stereo], hfp));
+        Assert.Null(EarpiecePicker.FindStereoMatch([hfp, Speakers], hfp));
+        Assert.Null(EarpiecePicker.FindStereoMatch([hfp, stereo], stereo));
     }
 }

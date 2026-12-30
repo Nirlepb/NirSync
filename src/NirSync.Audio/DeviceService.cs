@@ -88,6 +88,9 @@ public sealed class DeviceService : IDeviceService, IMMNotificationClient
             .ToList();
     }
 
+    private static readonly PropertyKey PKeyDeviceEnumeratorName =
+        new(new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 24);
+
     private static AudioDeviceInfo MapDevice(MMDevice device, AudioDeviceFlow flow, string? defaultId)
     {
         var sampleRate = 48000;
@@ -105,19 +108,29 @@ public sealed class DeviceService : IDeviceService, IMMNotificationClient
         }
 
         var name = device.FriendlyName ?? device.ID;
-        string? enumName = null;
+        string? enumeratorName = null;
+        string? adapterName = null;
         try
         {
-            enumName = device.DeviceFriendlyName;
+            adapterName = device.DeviceFriendlyName;
+            if (device.Properties.Contains(PKeyDeviceEnumeratorName))
+            {
+                enumeratorName = device.Properties[PKeyDeviceEnumeratorName].Value as string;
+            }
         }
         catch
         {
-            // Optional property
+            // Optional property — some virtual drivers omit it
         }
 
-        var isBt = AudioDeviceClassifier.IsLikelyBluetooth(name, enumName);
-        var isHfp = AudioDeviceClassifier.IsLikelyHandsFree(name) ||
+        // Also check adapter name for explicit "Bluetooth" (covers Intel SST BT offload endpoints)
+        var isBt = AudioDeviceClassifier.IsLikelyBluetooth(name, enumeratorName) ||
+                   (!string.IsNullOrEmpty(adapterName) &&
+                    adapterName.Contains("bluetooth", StringComparison.OrdinalIgnoreCase));
+        var isHfp = AudioDeviceClassifier.IsLikelyHandsFree(name, enumeratorName) ||
                     (isBt && (sampleRate <= 16000 || channels == 1));
+        var isVirtual = AudioDeviceClassifier.IsVirtualCable(name);
+        var connectionType = AudioDeviceClassifier.ClassifyConnection(name, enumeratorName, isBt, isVirtual);
 
         return new AudioDeviceInfo
         {
@@ -129,7 +142,8 @@ public sealed class DeviceService : IDeviceService, IMMNotificationClient
             IsDefault = string.Equals(device.ID, defaultId, StringComparison.OrdinalIgnoreCase),
             IsBluetooth = isBt,
             IsLikelyHandsFree = isHfp,
-            IsVirtualCable = AudioDeviceClassifier.IsVirtualCable(name)
+            IsVirtualCable = isVirtual,
+            ConnectionType = connectionType
         };
     }
 

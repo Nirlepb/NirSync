@@ -17,7 +17,11 @@ public static class DeviceLabel
         if (device.IsLikelyHandsFree) return "Call mode, low quality. Pick another output.";
 
         var (kind, hardware) = Split(device.Name);
-        var other = device.IsBluetooth && hardware.Length > 0 ? "Bluetooth" : hardware;
+        var other = device.IsBluetooth && hardware.Length > 0
+            ? "Bluetooth"
+            : !string.IsNullOrEmpty(hardware)
+                ? hardware
+                : device.ConnectionType;
         var format = device.SampleRate > 0
             ? $"{device.SampleRate / 1000.0:0.#} kHz {ChannelText(device.Channels)}"
             : string.Empty;

@@ -1,6 +1,6 @@
 namespace NirSync.Core.Models;
 
-/// <summary>Chooses which connected outputs to show as earpieces A and B.</summary>
+/// <summary>Chooses which connected outputs to show as earpieces A and B, and source defaults.</summary>
 public static class EarpiecePicker
 {
     /// <summary>
@@ -14,6 +14,7 @@ public static class EarpiecePicker
         var b = outputs.FirstOrDefault(d => d.Id == wantedB && d.Id != a?.Id);
 
         a ??= outputs.FirstOrDefault(d => d.Id != b?.Id && d.IsBluetooth && !d.IsLikelyHandsFree)
+            ?? outputs.FirstOrDefault(d => d.Id != b?.Id && !d.IsLikelyHandsFree)
             ?? outputs.FirstOrDefault(d => d.Id != b?.Id);
         b ??= outputs.FirstOrDefault(d => d.Id != a?.Id && !d.IsLikelyHandsFree)
             ?? outputs.FirstOrDefault(d => d.Id != a?.Id);
@@ -22,17 +23,32 @@ public static class EarpiecePicker
 
     /// <summary>
     /// Chooses the audio source to capture from: honours a saved device if still connected,
-    /// then prefers a virtual cable, then a wired/built-in speaker (avoiding Bluetooth earbuds
-    /// so both earpieces can receive delayed audio), then Windows default.
+    /// then prefers a default virtual cable, then Windows' active default output (so sound plays
+    /// right away with zero flat meters for first-time users), then any virtual cable or speaker.
     /// </summary>
     public static AudioDeviceInfo? PickSource(
         IReadOnlyList<AudioDeviceInfo> outputs, string? wantedSource)
     {
         return outputs.FirstOrDefault(d => d.Id == wantedSource)
-            ?? outputs.FirstOrDefault(d => d.IsVirtualCable)
-            ?? outputs.FirstOrDefault(d => !d.IsBluetooth && !d.IsLikelyHandsFree && d.IsDefault)
-            ?? outputs.FirstOrDefault(d => !d.IsBluetooth && !d.IsLikelyHandsFree)
+            ?? outputs.FirstOrDefault(d => d.IsVirtualCable && d.IsDefault)
             ?? outputs.FirstOrDefault(d => d.IsDefault)
+            ?? outputs.FirstOrDefault(d => d.IsVirtualCable)
+            ?? outputs.FirstOrDefault(d => !d.IsBluetooth && !d.IsLikelyHandsFree)
             ?? outputs.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Finds the matching stereo (non-HFP) endpoint for a call-mode Bluetooth earpiece, if available.
+    /// </summary>
+    public static AudioDeviceInfo? FindStereoMatch(
+        IReadOnlyList<AudioDeviceInfo> outputs, AudioDeviceInfo hfpDevice)
+    {
+        if (!hfpDevice.IsLikelyHandsFree) return null;
+
+        var targetTitle = DeviceLabel.Title(hfpDevice);
+        return outputs.FirstOrDefault(d =>
+            !d.IsLikelyHandsFree &&
+            d.Id != hfpDevice.Id &&
+            string.Equals(DeviceLabel.Title(d), targetTitle, StringComparison.OrdinalIgnoreCase));
     }
 }

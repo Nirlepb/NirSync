@@ -6,13 +6,13 @@
 
 [Setup]
 AppName=NirSync
-AppVersion=0.5.6
+AppVersion=0.6.0
 AppPublisher=Boddupally Nirlep
 AppCopyright=Copyright (c) 2026 Boddupally Nirlep
 DefaultDirName={autopf}\NirSync
 DefaultGroupName=NirSync
 OutputDir=output
-OutputBaseFilename=NirSync-Setup-0.5.6
+OutputBaseFilename=NirSync-Setup-0.6.0
 SetupIconFile=..\src\NirSync.App\Assets\nirsync.ico
 Compression=lzma2
 SolidCompression=yes
