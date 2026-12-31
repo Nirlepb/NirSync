@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NirSync — Share One Laptop's Audio on 2–4 Earpieces</title>
+  <meta name="description" content="Free, open-source multi-device audio sync app for Windows, Linux, and macOS. Play one laptop's audio on 2 to 4 Bluetooth, wired, or USB earpieces — locked in sync." />
+  <link rel="icon" type="image/png" href="assets/nirsync.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow glow-blue"></div>
+  <div class="bg-glow glow-orange"></div>
+  <div class="bg-glow glow-green"></div>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#">
+        <img src="assets/nirsync.png" alt="NirSync logo" width="34" height="34" />
+        <span>NirSync</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#demo">Try Sync</a>
+        <a href="#features">Features</a>
+        <a href="#downloads">Download</a>
+        <a href="#guide">Guide</a>
+        <a href="https://github.com/Nirlepb/NirSync" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero container">
+      <div class="hero-badge">v0.7.0 • Free &amp; Open Source • Windows, Linux &amp; macOS</div>
+      <h1>One laptop.<br /><span class="gradient-text">Up to 4 earpieces. In sync.</span></h1>
+      <p class="hero-sub">
+        Share movies, music, and lectures with friends using ordinary Bluetooth, wired 3.5 mm, or USB headsets from any brand — with millisecond delay control and automatic mic calibration.
+      </p>
+
+      <div class="hero-actions">
+        <a id="primaryDownloadBtn" class="btn btn-primary" href="#downloads">
+          Download NirSync
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/Nirlepb/NirSync" target="_blank" rel="noopener">
+          View on GitHub
+        </a>
+      </div>
+
+      <div class="listener-pills">
+        <span class="pill pill-a">A • Blue</span>
+        <span class="pill pill-b">B • Orange</span>
+        <span class="pill pill-c">C • Green</span>
+        <span class="pill pill-d">D • Violet</span>
+      </div>
+
+      <div class="walkthrough-frame">
+        <img src="assets/NirSync-Tutorial.gif" alt="NirSync animated walkthrough covering installation, dual/multi device pairing, source matching, syncing, and saved profiles" />
+      </div>
+    </section>
+
+    <!-- Interactive Sync Simulator -->
+    <section id="demo" class="section container">
+      <div class="section-head">
+        <span class="eyebrow">Interactive Demo</span>
+        <h2>Hear how NirSync locks two earpieces together</h2>
+        <p>Drag the delay slider and press <strong>Play Sync Pulse</strong>. At <strong>0 ms</strong> both tones hit as one crisp click — move off-center to hear Bluetooth lag.</p>
+      </div>
+
+      <div class="sim-card glass">
+        <div class="sim-visual">
+          <div class="pulse-row">
+            <span class="slot-label slot-a">Earpiece A</span>
+            <div class="pulse-track"><div id="pulseA" class="pulse-dot dot-a"></div></div>
+          </div>
+          <div class="pulse-row">
+            <span class="slot-label slot-b">Earpiece B</span>
+            <div class="pulse-track"><div id="pulseB" class="pulse-dot dot-b"></div></div>
+          </div>
+        </div>
+
+        <div class="sim-controls">
+          <div class="sim-readout">
+            <button class="nudge-btn" data-delta="-10">−10</button>
+            <button class="nudge-btn" data-delta="-1">−1</button>
+            <div class="offset-display"><span id="simOffsetVal">0</span><small> ms</small></div>
+            <button class="nudge-btn" data-delta="1">+1</button>
+            <button class="nudge-btn" data-delta="10">+10</button>
+          </div>
+          <input id="simSlider" type="range" min="-120" max="120" value="0" step="1" aria-label="Simulated earpiece delay in milliseconds" />
+          <p id="simStatus" class="sim-status">Both earpieces play at the exact same time</p>
+          <div class="sim-buttons">
+            <button id="playPulseBtn" class="btn btn-primary btn-sm">▶ Play Sync Pulse</button>
+            <button id="randomSkewBtn" class="btn btn-secondary btn-sm">Simulate Bluetooth Lag</button>
+            <button id="resetSimBtn" class="btn btn-ghost btn-sm">Reset 0 ms</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="section container">
+      <div class="section-head">
+        <span class="eyebrow">Built for Real Hardware</span>
+        <h2>Everything you need for zero-echo group listening</h2>
+      </div>
+
+      <div class="features-grid">
+        <article class="feature-card glass">
+          <div class="icon-box box-blue">2–4</div>
+          <h3>Dynamic Multi-Device</h3>
+          <p>Switch smoothly between 2, 3, or 4 outputs right from the top bar — with live hot-add/remove on Windows without interrupting active listeners.</p>
+        </article>
+        <article class="feature-card glass">
+          <div class="icon-box box-green">4×</div>
+          <h3>Universal Brand Fallback</h3>
+          <p>Works with Bluetooth, wired 3.5 mm, USB DACs, and HDMI from any company via a 4-tier fallback chain and PnP enumerator detection.</p>
+        </article>
+        <article class="feature-card glass">
+          <div class="icon-box box-orange">FFT</div>
+          <h3>Log-Chirp Auto-Sync</h3>
+          <p>Plays quiet Hann-windowed sweeps one earpiece at a time, measures arrival through your built-in mic, and aligns every faster device to the slowest.</p>
+        </article>
+        <article class="feature-card glass">
+          <div class="icon-box box-violet">HFP</div>
+          <h3>Smart HFP Call-Mode Guard</h3>
+          <p>Flags hidden 16 kHz mono Bluetooth call endpoints automatically and offers 1-click fixes (<strong>Use stereo</strong>, <strong>Match Windows</strong>).</p>
+        </article>
+        <article class="feature-card glass">
+          <div class="icon-box box-blue">UI</div>
+          <h3>Saved Groups &amp; Tray Mode</h3>
+          <p>Save your devices, delays, volumes, mutes, and L/R balances once — reload in 1 click next movie night and minimize cleanly to the tray.</p>
+        </article>
+        <article class="feature-card glass">
+          <div class="icon-box box-green">OS</div>
+          <h3>Windows, Linux &amp; macOS</h3>
+          <p>Native WASAPI engine on Windows, PipeWire/PulseAudio combine sink on Linux, and CoreAudio Multi-Output integration on macOS.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Downloads -->
+    <section id="downloads" class="section container">
+      <div class="section-head">
+        <span class="eyebrow">Downloads</span>
+        <h2>Get NirSync for your laptop</h2>
+        <p>Free, open source, and built automatically with GitHub Actions.</p>
+      </div>
+
+      <div class="download-grid">
+        <!-- Windows -->
+        <article class="dl-card glass dl-featured">
+          <div class="dl-head">
+            <h3>Windows 10 / 11</h3>
+            <span class="os-tag tag-blue">Flagship • x64</span>
+          </div>
+          <p class="dl-desc">Full WASAPI engine, live 2–4 hot-add/remove, Auto-Sync Wizard, system tray, and Hardware Probe CLI.</p>
+          <a class="btn btn-primary btn-full" href="https://github.com/Nirlepb/NirSync/releases/latest" target="_blank" rel="noopener">
+            Download Installer (.exe)
+          </a>
+          <a class="dl-alt" href="https://github.com/Nirlepb/NirSync/releases/latest" target="_blank" rel="noopener">
+            Or Portable Zip (no install)
+          </a>
+          <div class="cmd-box">
+            <code>dotnet run --project src/NirSync.App</code>
+          </div>
+        </article>
+
+        <!-- Linux -->
+        <article class="dl-card glass">
+          <div class="dl-head">
+            <h3>Linux</h3>
+            <span class="os-tag tag-green">PipeWire / PulseAudio</span>
+          </div>
+          <p class="dl-desc">Avalonia desktop app creating a virtual <code>NirSync_Combined</code> sink with per-port microsecond latency offset &amp; volume.</p>
+          <a class="btn btn-secondary btn-full" href="https://github.com/Nirlepb/NirSync/actions/workflows/build-crossplatform.yml" target="_blank" rel="noopener">
+            Get Linux x64 Build
+          </a>
+          <div class="cmd-box">
+            <code>sudo apt install pipewire-pulse && ./NirSync</code>
+          </div>
+        </article>
+
+        <!-- macOS -->
+        <article class="dl-card glass">
+          <div class="dl-head">
+            <h3>macOS</h3>
+            <span class="os-tag tag-violet">Apple Silicon &amp; Intel</span>
+          </div>
+          <p class="dl-desc">Avalonia desktop app with CoreAudio device detection, volume/mute control, and 1-click Audio MIDI Setup Multi-Output launch.</p>
+          <a class="btn btn-secondary btn-full" href="https://github.com/Nirlepb/NirSync/actions/workflows/build-crossplatform.yml" target="_blank" rel="noopener">
+            Get macOS Build (.zip)
+          </a>
+          <div class="cmd-box">
+            <code>brew install switchaudio-osx blackhole-2ch</code>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 4-Step Guide -->
+    <section id="guide" class="section container">
+      <div class="section-head">
+        <span class="eyebrow">Quick Setup</span>
+        <h2>Up and running in 4 steps</h2>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card glass">
+          <span class="step-num">1</span>
+          <h3>Connect 2–4 devices</h3>
+          <p>Pair your Bluetooth earbuds or plug in wired/USB headsets. Always pick stereo (48 kHz) entries — skip call mode (HFP).</p>
+        </div>
+        <div class="step-card glass">
+          <span class="step-num">2</span>
+          <h3>Pick Audio Source</h3>
+          <p>Use <strong>Speakers</strong> (low volume, not muted) or install free <strong>VB-Cable</strong> (<code>CABLE Input</code>) for silent laptop speakers.</p>
+        </div>
+        <div class="step-card glass">
+          <span class="step-num">3</span>
+          <h3>Press Start Sync</h3>
+          <p>Play YouTube, Spotify, or any movie. Nudge delays until every listener hears one crisp sound, or run <strong>Auto-Sync</strong>.</p>
+        </div>
+        <div class="step-card glass">
+          <span class="step-num">4</span>
+          <h3>Save Your Group</h3>
+          <p>Save your devices and delays under <strong>Saved pairs</strong>. Next movie night takes just two clicks!</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compatibility & FAQ -->
+    <section class="section container">
+      <div class="section-head">
+        <span class="eyebrow">Hardware Reality Check</span>
+        <h2>How many wireless earpieces work at once?</h2>
+      </div>
+      <div class="table-wrap glass">
+        <table>
+          <thead>
+            <tr>
+              <th>Setup</th>
+              <th>Works on Most Laptops?</th>
+              <th>Best For</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>2–4 Wired / USB headsets</td>
+              <td class="status-yes">Yes — universally</td>
+              <td>Study groups, road trips, dorm rooms</td>
+            </tr>
+            <tr>
+              <td>1–2 Bluetooth + 1–2 Wired/USB</td>
+              <td class="status-yes">Yes — most reliable combo</td>
+              <td>Sharing with 3–4 friends</td>
+            </tr>
+            <tr>
+              <td>2 Classic Bluetooth earbuds</td>
+              <td class="status-maybe">Depends on BT adapter</td>
+              <td>Verified on Intel Wi-Fi/BT (Windows 11)</td>
+            </tr>
+            <tr>
+              <td>3–4 Classic Bluetooth earbuds</td>
+              <td class="status-no">Usually capped at 1–2</td>
+              <td>Add a cheap USB Bluetooth dongle or LE Audio</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <p>
+      <strong>NirSync</strong> — Built by <a href="https://github.com/Nirlepb" target="_blank" rel="noopener">Boddupally Nirlep</a>
+      • <a href="https://github.com/Nirlepb/NirSync" target="_blank" rel="noopener">Source Code</a>
+      • <a href="https://github.com/Nirlepb/NirSync/blob/main/USER_MANUAL.md" target="_blank" rel="noopener">User Manual</a>
+      • <a href="https://github.com/Nirlepb/NirSync/issues" target="_blank" rel="noopener">Report Hardware</a>
+    </p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

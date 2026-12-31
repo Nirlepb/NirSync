@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>NirSync.CrossPlatform</RootNamespace>
+    <AssemblyName>NirSync</AssemblyName>
+    <ApplicationIcon>..\NirSync.App\Assets\nirsync.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.1" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NirSync.Core\NirSync.Core.csproj" />
+    <ProjectReference Include="..\NirSync.Sync\NirSync.Sync.csproj" />
+    <ProjectReference Include="..\NirSync.Audio.Unix\NirSync.Audio.Unix.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="..\NirSync.App\Assets\nirsync.png" Link="Assets\nirsync.png" />
+  </ItemGroup>
+
+</Project>

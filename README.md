@@ -5,7 +5,8 @@
   <p><strong>Play one Windows laptop's audio on two wireless earpieces — locked in sync.</strong></p>
 
   <p>
-    <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-0078D4?style=flat-square" />
+    <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4?style=flat-square" />
+    <img alt="Website" src="https://img.shields.io/badge/site-nirlepb.github.io%2FNirSync-5BA4FF?style=flat-square" />
     <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square" />
     <img alt="Version" src="https://img.shields.io/badge/release-v0.7.0-34D399?style=flat-square" />
     <img alt="Tests" src="https://img.shields.io/badge/tests-74%20passing-10B981?style=flat-square" />
@@ -13,6 +14,7 @@
   </p>
 
   <p>
+    <a href="https://nirlepb.github.io/NirSync/">Website</a> •
     <a href="#video-tutorial">Video Tutorial</a> •
     <a href="#features">Features</a> •
     <a href="#quick-start">Quick Start</a> •
@@ -125,6 +127,10 @@ Earpiece A      Earpiece B          (WASAPI shared + MMCSS Pro Audio)
 | [`src/NirSync.Probe`](src/NirSync.Probe) | `net8.0-windows` | CLI tool to list audio endpoints and test simultaneous dual playback |
 | [`src/NirSync.App`](src/NirSync.App) | `net8.0-windows` | Glass-style desktop UI (`WPF` + `CommunityToolkit.Mvvm` + system tray + Auto-Sync Wizard + Quick Guide) |
 | [`tests/NirSync.Tests`](tests/NirSync.Tests) | `net8.0-windows` | xUnit tests covering chirp recovery (`±0.5 ms`), noise survival, outlier rejection, drift math, ring buffer safety, and persistence |
+| [`src/NirSync.Audio.Unix`](src/NirSync.Audio.Unix) | `net8.0` | Linux (`PipeWire / PulseAudio` combine sink + latency offsets) and macOS (`CoreAudio` / Audio MIDI Setup) backends |
+| [`src/NirSync.CrossPlatform`](src/NirSync.CrossPlatform) | `net8.0` | Cross-platform **Avalonia UI** desktop app for Linux & macOS with dynamic `2 | 3 | 4` switcher |
+| [`tests/NirSync.CrossPlatform.Tests`](tests/NirSync.CrossPlatform.Tests) | `net8.0` | Cross-platform xUnit tests for Linux `pactl` and macOS `system_profiler` parsers |
+| [`website/`](website) | HTML/CSS/JS | GitHub Pages site (`https://nirlepb.github.io/NirSync/`) with interactive Web Audio sync simulator |
 
 ---
 

@@ -1,0 +1,77 @@
+name: Build Linux & macOS (Avalonia)
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  test-crossplatform:
+    strategy:
+      matrix:
+        os: [ ubuntu-latest, macos-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore & Test Cross-Platform Libraries
+        run: dotnet test tests/NirSync.CrossPlatform.Tests/NirSync.CrossPlatform.Tests.csproj -c Release --verbosity minimal
+
+  publish-linux:
+    needs: test-crossplatform
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish Linux x64 (self-contained)
+        run: dotnet publish src/NirSync.CrossPlatform/NirSync.CrossPlatform.csproj -c Release -r linux-x64 --self-contained true -o out/linux-x64
+
+      - name: Package tar.gz
+        run: tar -czf NirSync-Linux-x64.tar.gz -C out linux-x64
+
+      - name: Upload Linux Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NirSync-Linux-x64
+          path: NirSync-Linux-x64.tar.gz
+
+  publish-macos:
+    needs: test-crossplatform
+    strategy:
+      matrix:
+        rid: [ osx-arm64, osx-x64 ]
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish macOS (${{ matrix.rid }}, self-contained)
+        run: dotnet publish src/NirSync.CrossPlatform/NirSync.CrossPlatform.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o out/NirSync.app/Contents/MacOS
+
+      - name: Package zip
+        run: zip -r NirSync-${{ matrix.rid }}.zip out/NirSync.app
+
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NirSync-${{ matrix.rid }}
+          path: NirSync-${{ matrix.rid }}.zip

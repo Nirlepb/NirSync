@@ -1,0 +1,103 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NirSync.CrossPlatform"
+        x:Class="NirSync.CrossPlatform.MainWindow"
+        x:DataType="local:CrossPlatformMainViewModel"
+        Title="NirSync — Multi-Device Audio Sync"
+        Width="920" Height="640"
+        MinWidth="760" MinHeight="560"
+        Background="#090D12"
+        WindowStartupLocation="CenterScreen">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="22">
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <Image Source="avares://NirSync/Assets/nirsync.png" Width="38" Height="38"/>
+                <StackPanel>
+                    <TextBlock Text="NirSync" FontSize="20" FontWeight="Bold" Foreground="#F2F6FB"/>
+                    <TextBlock Text="{Binding PlatformName}" FontSize="11.5" Foreground="#8A98AC"/>
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Border Background="#18202C" CornerRadius="8" Padding="3">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Content="2" Command="{Binding SetDeviceCountCommand}" CommandParameter="2" Padding="10,4"/>
+                        <Button Content="3" Command="{Binding SetDeviceCountCommand}" CommandParameter="3" Padding="10,4"/>
+                        <Button Content="4" Command="{Binding SetDeviceCountCommand}" CommandParameter="4" Padding="10,4"/>
+                    </StackPanel>
+                </Border>
+                <Button Content="Refresh" Command="{Binding RefreshDevicesCommand}" Padding="12,6"/>
+                <Button Content="{Binding PlatformActionLabel}" Command="{Binding OpenPlatformAudioToolCommand}" Padding="12,6"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Platform hint banner -->
+        <Border Grid.Row="1" Background="#142740" BorderBrush="#3B82F6" BorderThickness="1"
+                CornerRadius="10" Padding="12,8" Margin="0,0,0,14">
+            <TextBlock Text="{Binding PlatformHint}" FontSize="12" Foreground="#BFDBFE" TextWrapping="Wrap"/>
+        </Border>
+
+        <!-- Dynamic 2–4 Earpiece Cards -->
+        <ScrollViewer Grid.Row="2">
+            <ItemsControl ItemsSource="{Binding Slots}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:SlotItemViewModel">
+                        <Border Width="420" Margin="0,0,12,12" Padding="16"
+                                Background="#111720" BorderBrush="#243042" BorderThickness="1" CornerRadius="14">
+                            <StackPanel Spacing="10">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="Bold"
+                                               Foreground="{Binding AccentBrush}"/>
+                                    <Button Grid.Column="1" Content="×" IsVisible="{Binding CanRemove}"
+                                            Command="{Binding RemoveCommand}" Padding="8,2"/>
+                                </Grid>
+
+                                <ComboBox ItemsSource="{Binding $parent[Window].((local:CrossPlatformMainViewModel)DataContext).RenderDevices}"
+                                          SelectedItem="{Binding SelectedDevice, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"/>
+
+                                <Grid ColumnDefinitions="Auto,*,50" VerticalAlignment="Center">
+                                    <ToggleButton Grid.Column="0" Content="Mute" IsChecked="{Binding IsMuted, Mode=TwoWay}"
+                                                  Margin="0,0,8,0"/>
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="150" Value="{Binding Volume, Mode=TwoWay}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Volume, StringFormat={}{0:F0}%}"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#F2F6FB"/>
+                                </Grid>
+
+                                <Grid ColumnDefinitions="Auto,*,Auto,Auto,58" VerticalAlignment="Center">
+                                    <TextBlock Grid.Column="0" Text="Delay" FontSize="12" Foreground="#8A98AC"
+                                               VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="500" Value="{Binding DelayMs, Mode=TwoWay}"/>
+                                    <Button Grid.Column="2" Content="−1" Command="{Binding NudgeCommand}" CommandParameter="-1"
+                                            Padding="7,2" Margin="6,0,2,0"/>
+                                    <Button Grid.Column="3" Content="+1" Command="{Binding NudgeCommand}" CommandParameter="1"
+                                            Padding="7,2" Margin="0,0,6,0"/>
+                                    <TextBlock Grid.Column="4" Text="{Binding DelayText}" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{Binding AccentBrush}" TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Bottom Action Bar -->
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,12,0,0">
+            <TextBlock Grid.Column="0" Text="{Binding StatusText}" FontSize="12.5" Foreground="#8A98AC"
+                       VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+            <Button Grid.Column="1" Content="Reset Delays" Command="{Binding ResetDelaysCommand}"
+                    Margin="0,0,8,0" Padding="14,10"/>
+            <Button Grid.Column="2" Content="Save Group" Command="{Binding SaveProfileCommand}"
+                    Margin="0,0,8,0" Padding="14,10"/>
+            <Button Grid.Column="3" Content="{Binding ToggleButtonText}" Command="{Binding ToggleEngineCommand}"
+                    Background="#0071E3" Foreground="White" FontWeight="SemiBold" Padding="22,10"/>
+        </Grid>
+    </Grid>
+</Window>
