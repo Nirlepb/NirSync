@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
-using NAudio.Wave.SampleProviders;
 using NirSync.Core.Interfaces;
 using NirSync.Core.Models;
 
@@ -9,15 +8,19 @@ namespace NirSync.Audio;
 
 /// <summary>
 /// Captures one Windows audio source (loopback or virtual cable capture) and streams
-/// synchronized copies to two output devices with independent delay, volume, mute, balance,
-/// soft limiting, resampling, and live telemetry.
+/// synchronized copies to 2–4 output devices with live hot-add/remove, independent delay,
+/// volume, mute, balance, soft limiting, resampling, 4-tier fallback, and live telemetry.
 /// </summary>
 public sealed class DualAudioEngine : IAudioEngine
 {
+    private const int MaxOutputs = 4;
+    private static readonly string[] SlotLabels = ["A", "B", "C", "D"];
+
     private readonly object _lifecycleLock = new();
     private SourceCapture? _capture;
-    private OutputBranch? _branchA;
-    private OutputBranch? _branchB;
+    private SlotEntry[] _slots = [];
+    private string _captureDeviceId = string.Empty;
+    private bool _useLoopbackCapture = true;
     private Timer? _telemetryTimer;
     private MMDeviceEnumerator? _enumerator;
     private int _captureSampleRate = 48000;
@@ -26,132 +29,107 @@ public sealed class DualAudioEngine : IAudioEngine
     private float[] _stereoScratch = [];
     private float _capturePeak;
     private float _captureRms;
-    private bool _bypassBranchA;
-    private bool _bypassBranchB;
     private bool _disposed;
 
-    private double _delayAMs;
-    private double _delayBMs;
-    private float _volumeA = 1.0f;
-    private float _volumeB = 1.0f;
-    private bool _mutedA;
-    private bool _mutedB;
-    private float _balanceA;
-    private float _balanceB;
+    // Desired parameters preserved across Stop/Start for up to 4 slots
+    private readonly double[] _desiredDelayMs = new double[MaxOutputs];
+    private readonly float[] _desiredVolume = [1f, 1f, 1f, 1f];
+    private readonly bool[] _desiredMuted = new bool[MaxOutputs];
+    private readonly float[] _desiredBalance = new float[MaxOutputs];
 
     public bool IsRunning { get; private set; }
+    public int OutputCount => Volatile.Read(ref _slots).Length;
 
-    public double DelayAMs
-    {
-        get => _delayAMs;
-        set
-        {
-            _delayAMs = Math.Clamp(value, 0, 1500);
-            if (_branchA is { } branch) branch.DelayLine.DelayMs = _delayAMs;
-        }
-    }
-
-    public double DelayBMs
-    {
-        get => _delayBMs;
-        set
-        {
-            _delayBMs = Math.Clamp(value, 0, 1500);
-            if (_branchB is { } branch) branch.DelayLine.DelayMs = _delayBMs;
-        }
-    }
-
-    public float VolumeA
-    {
-        get => _volumeA;
-        set { _volumeA = Math.Clamp(value, 0f, 1.5f); if (_branchA is { } branch) branch.Volume = _volumeA; }
-    }
-
-    public float VolumeB
-    {
-        get => _volumeB;
-        set { _volumeB = Math.Clamp(value, 0f, 1.5f); if (_branchB is { } branch) branch.Volume = _volumeB; }
-    }
-
-    public bool MutedA
-    {
-        get => _mutedA;
-        set { _mutedA = value; if (_branchA is { } branch) branch.Muted = _mutedA || _bypassBranchA; }
-    }
-
-    public bool MutedB
-    {
-        get => _mutedB;
-        set { _mutedB = value; if (_branchB is { } branch) branch.Muted = _mutedB || _bypassBranchB; }
-    }
-
-    public float BalanceA
-    {
-        get => _balanceA;
-        set { _balanceA = Math.Clamp(value, -1f, 1f); if (_branchA is { } branch) branch.Balance = _balanceA; }
-    }
-
-    public float BalanceB
-    {
-        get => _balanceB;
-        set { _balanceB = Math.Clamp(value, -1f, 1f); if (_branchB is { } branch) branch.Balance = _balanceB; }
-    }
+    public double DelayAMs { get => _desiredDelayMs[0]; set => SetDelay(0, value); }
+    public double DelayBMs { get => _desiredDelayMs[1]; set => SetDelay(1, value); }
+    public float VolumeA { get => _desiredVolume[0]; set => SetVolume(0, value); }
+    public float VolumeB { get => _desiredVolume[1]; set => SetVolume(1, value); }
+    public bool MutedA { get => _desiredMuted[0]; set => SetMuted(0, value); }
+    public bool MutedB { get => _desiredMuted[1]; set => SetMuted(1, value); }
+    public float BalanceA { get => _desiredBalance[0]; set => SetBalance(0, value); }
+    public float BalanceB { get => _desiredBalance[1]; set => SetBalance(1, value); }
 
     public event EventHandler<AudioTelemetry>? TelemetryUpdated;
     public event EventHandler<string>? StatusChanged;
     public event EventHandler<string>? DeviceLost;
 
+    public void SetDelay(int index, double delayMs)
+    {
+        if ((uint)index >= MaxOutputs) return;
+        var clamped = Math.Clamp(delayMs, 0, 1500);
+        _desiredDelayMs[index] = clamped;
+        var slots = Volatile.Read(ref _slots);
+        if (index < slots.Length && slots[index].Branch is { } branch)
+            branch.DelayLine.DelayMs = clamped;
+    }
+
+    public void SetVolume(int index, float volume)
+    {
+        if ((uint)index >= MaxOutputs) return;
+        var clamped = Math.Clamp(volume, 0f, 1.5f);
+        _desiredVolume[index] = clamped;
+        var slots = Volatile.Read(ref _slots);
+        if (index < slots.Length && slots[index].Branch is { } branch)
+            branch.Volume = clamped;
+    }
+
+    public void SetMuted(int index, bool muted)
+    {
+        if ((uint)index >= MaxOutputs) return;
+        _desiredMuted[index] = muted;
+        var slots = Volatile.Read(ref _slots);
+        if (index < slots.Length && slots[index].Branch is { } branch)
+            branch.Muted = muted;
+    }
+
+    public void SetBalance(int index, float balance)
+    {
+        if ((uint)index >= MaxOutputs) return;
+        var clamped = Math.Clamp(balance, -1f, 1f);
+        _desiredBalance[index] = clamped;
+        var slots = Volatile.Read(ref _slots);
+        if (index < slots.Length && slots[index].Branch is { } branch)
+            branch.Balance = clamped;
+    }
+
     public void Start(string captureDeviceId, string deviceAId, string deviceBId, bool useLoopbackCapture = true, int bufferLatencyMs = 60)
+        => Start(captureDeviceId, [deviceAId, deviceBId], useLoopbackCapture, bufferLatencyMs);
+
+    public void Start(string captureDeviceId, IReadOnlyList<string> outputDeviceIds, bool useLoopbackCapture = true, int bufferLatencyMs = 60)
     {
         lock (_lifecycleLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             StopInternal();
 
-            if (string.Equals(deviceAId, deviceBId, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Earpiece A and Earpiece B must be two different output devices.");
+            if (outputDeviceIds.Count < 2)
+                throw new InvalidOperationException("Select at least 2 output devices.");
+            if (outputDeviceIds.Count > MaxOutputs)
+                throw new InvalidOperationException($"At most {MaxOutputs} simultaneous output devices are supported.");
 
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var id in outputDeviceIds)
+            {
+                if (!seen.Add(id))
+                    throw new InvalidOperationException("Each earpiece slot must use a different output device.");
+            }
+
+            _captureDeviceId = captureDeviceId;
+            _useLoopbackCapture = useLoopbackCapture;
             _bufferLatencyMs = Math.Clamp(bufferLatencyMs, 20, 200);
             _enumerator = new MMDeviceEnumerator();
 
             try
             {
                 var captureDevice = _enumerator.GetDevice(captureDeviceId);
-
                 _capture = new SourceCapture(captureDevice, useLoopbackCapture);
+                _captureSampleRate = _capture.WaveFormat.SampleRate;
 
-                // Prevent screeching loopback feedback if capture source equals one of the target outputs
-                _bypassBranchA = useLoopbackCapture && string.Equals(captureDeviceId, deviceAId, StringComparison.OrdinalIgnoreCase);
-                _bypassBranchB = useLoopbackCapture && string.Equals(captureDeviceId, deviceBId, StringComparison.OrdinalIgnoreCase);
+                var created = new SlotEntry[outputDeviceIds.Count];
+                for (var i = 0; i < outputDeviceIds.Count; i++)
+                    created[i] = CreateSlot(i, outputDeviceIds[i]);
 
-                var srcFormat = _capture.WaveFormat;
-                _captureSampleRate = srcFormat.SampleRate;
-
-                if (!_bypassBranchA)
-                {
-                    var devA = _enumerator.GetDevice(deviceAId);
-                    _branchA = new OutputBranch("Earpiece A", devA, _captureSampleRate, _bufferLatencyMs)
-                    {
-                        Volume = _volumeA,
-                        Muted = _mutedA,
-                        Balance = _balanceA
-                    };
-                    _branchA.DelayLine.DelayMs = _delayAMs;
-                    _branchA.PlaybackStopped += (_, args) => HandleBranchStopped("Earpiece A", args);
-                }
-
-                if (!_bypassBranchB)
-                {
-                    var devB = _enumerator.GetDevice(deviceBId);
-                    _branchB = new OutputBranch("Earpiece B", devB, _captureSampleRate, _bufferLatencyMs)
-                    {
-                        Volume = _volumeB,
-                        Muted = _mutedB,
-                        Balance = _balanceB
-                    };
-                    _branchB.DelayLine.DelayMs = _delayBMs;
-                    _branchB.PlaybackStopped += (_, args) => HandleBranchStopped("Earpiece B", args);
-                }
+                Volatile.Write(ref _slots, created);
 
                 _capture.DataAvailable += OnCaptureDataAvailable;
                 _capture.RecordingStopped += (_, args) =>
@@ -160,29 +138,21 @@ public sealed class DualAudioEngine : IAudioEngine
                         DeviceLost?.Invoke(this, $"Capture device stopped: {args.Exception.Message}");
                 };
 
-                _branchA?.Start();
-                _branchB?.Start();
-                _capture.StartRecording();
+                foreach (var slot in created)
+                    slot.Branch?.Start();
 
+                _capture.StartRecording();
                 _telemetryTimer = new Timer(EmitTelemetry, null, 50, 50);
                 IsRunning = true;
-                var modeNote = _bypassBranchA
-                    ? " (Mirror → B)"
-                    : _bypassBranchB
-                        ? " (Mirror → A)"
-                        : string.Empty;
-                var backendParts = new List<string>(2);
-                if (_branchA is not null && _branchA.Backend != "WASAPI") backendParts.Add($"A:{_branchA.Backend}");
-                if (_branchB is not null && _branchB.Backend != "WASAPI") backendParts.Add($"B:{_branchB.Backend}");
-                var backendNote = backendParts.Count > 0 ? $" [{string.Join(", ", backendParts)}]" : string.Empty;
-                StatusChanged?.Invoke(this, $"Streaming live ({_captureSampleRate / 1000.0:0.#} kHz, {_bufferLatencyMs} ms){modeNote}{backendNote}");
+
+                EmitStatus(created);
             }
             catch (COMException ex) when ((uint)ex.HResult == 0x8889000F)
             {
                 StopInternal();
                 throw new InvalidOperationException(
-                    "Your Bluetooth adapter couldn't run both wireless earpieces in stereo at the same time. " +
-                    "Try reconnecting them, using another pair, or mixing 1 Bluetooth + 1 wired/USB headset (which works on every PC).",
+                    "Your Bluetooth adapter couldn't run these wireless earpieces in stereo at the same time. " +
+                    "Try reconnecting them, using fewer Bluetooth outputs, or mixing Bluetooth with wired/USB headsets.",
                     ex);
             }
             catch (COMException ex) when ((uint)ex.HResult == 0x88890004)
@@ -205,6 +175,106 @@ public sealed class DualAudioEngine : IAudioEngine
                 throw;
             }
         }
+    }
+
+    /// <summary>
+    /// Hot-attaches a new output slot while already streaming without interrupting existing listeners.
+    /// </summary>
+    public void AddOutput(string deviceId, double delayMs = 0, float volume = 1.0f, bool muted = false, float balance = 0f)
+    {
+        lock (_lifecycleLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var current = Volatile.Read(ref _slots);
+            if (!IsRunning || _enumerator is null) return;
+            if (current.Length >= MaxOutputs)
+                throw new InvalidOperationException($"At most {MaxOutputs} output devices are supported.");
+            if (current.Any(s => string.Equals(s.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("That device is already active in another slot.");
+
+            var idx = current.Length;
+            _desiredDelayMs[idx] = Math.Clamp(delayMs, 0, 1500);
+            _desiredVolume[idx] = Math.Clamp(volume, 0f, 1.5f);
+            _desiredMuted[idx] = muted;
+            _desiredBalance[idx] = Math.Clamp(balance, -1f, 1f);
+
+            var entry = CreateSlot(idx, deviceId);
+            entry.Branch?.Start();
+
+            var updated = new SlotEntry[current.Length + 1];
+            Array.Copy(current, updated, current.Length);
+            updated[idx] = entry;
+            Volatile.Write(ref _slots, updated);
+
+            EmitStatus(updated);
+        }
+    }
+
+    /// <summary>
+    /// Hot-removes an output slot while already streaming without interrupting the remaining listeners.
+    /// </summary>
+    public void RemoveOutput(int index)
+    {
+        SlotEntry? removed = null;
+        lock (_lifecycleLock)
+        {
+            var current = Volatile.Read(ref _slots);
+            if (!IsRunning || (uint)index >= (uint)current.Length || current.Length <= 2) return;
+
+            removed = current[index];
+            var updated = new SlotEntry[current.Length - 1];
+            var dst = 0;
+            for (var i = 0; i < current.Length; i++)
+            {
+                if (i == index) continue;
+                current[i].Label = SlotLabels[dst];
+                updated[dst] = current[i];
+                _desiredDelayMs[dst] = _desiredDelayMs[i];
+                _desiredVolume[dst] = _desiredVolume[i];
+                _desiredMuted[dst] = _desiredMuted[i];
+                _desiredBalance[dst] = _desiredBalance[i];
+                dst++;
+            }
+
+            Volatile.Write(ref _slots, updated);
+            EmitStatus(updated);
+        }
+
+        removed?.Branch?.Dispose();
+    }
+
+    private SlotEntry CreateSlot(int index, string deviceId)
+    {
+        var label = index < SlotLabels.Length ? SlotLabels[index] : $"{index + 1}";
+        var isBypassed = _useLoopbackCapture &&
+                         string.Equals(_captureDeviceId, deviceId, StringComparison.OrdinalIgnoreCase);
+
+        if (isBypassed)
+            return new SlotEntry(label, deviceId, isBypassed: true, branch: null);
+
+        var dev = _enumerator!.GetDevice(deviceId);
+        var branch = new OutputBranch($"Earpiece {label}", dev, _captureSampleRate, _bufferLatencyMs)
+        {
+            Volume = _desiredVolume[index],
+            Muted = _desiredMuted[index],
+            Balance = _desiredBalance[index]
+        };
+        branch.DelayLine.DelayMs = _desiredDelayMs[index];
+        var entry = new SlotEntry(label, deviceId, isBypassed: false, branch: branch);
+        branch.PlaybackStopped += (_, args) => HandleBranchStopped(entry, args);
+        return entry;
+    }
+
+    private void EmitStatus(SlotEntry[] slots)
+    {
+        var bypassed = slots.FirstOrDefault(s => s.IsBypassed);
+        var modeNote = bypassed is not null ? $" (Mirror from {bypassed.Label})" : string.Empty;
+        var backendParts = slots
+            .Where(s => s.Branch is not null && s.Branch.Backend != "WASAPI")
+            .Select(s => $"{s.Label}:{s.Branch!.Backend}")
+            .ToList();
+        var backendNote = backendParts.Count > 0 ? $" [{string.Join(", ", backendParts)}]" : string.Empty;
+        StatusChanged?.Invoke(this, $"Streaming to {slots.Length} devices ({_captureSampleRate / 1000.0:0.#} kHz, {_bufferLatencyMs} ms){modeNote}{backendNote}");
     }
 
     public void Stop()
@@ -231,7 +301,6 @@ public sealed class DualAudioEngine : IAudioEngine
         if (_stereoScratch.Length < stereoCount)
             _stereoScratch = new float[stereoCount];
 
-        // Downmix/upmix source cleanly to interleaved stereo
         if (channels == 1)
         {
             for (var i = 0; i < frames; i++)
@@ -255,7 +324,16 @@ public sealed class DualAudioEngine : IAudioEngine
         }
 
         var span = _stereoScratch.AsSpan(0, stereoCount);
-        if (_bypassBranchA || _bypassBranchB)
+        var slots = Volatile.Read(ref _slots);
+
+        var anyBypassed = false;
+        for (var i = 0; i < slots.Length; i++)
+        {
+            if (slots[i].IsBypassed) anyBypassed = true;
+            else slots[i].Branch?.Write(span);
+        }
+
+        if (anyBypassed)
         {
             float peak = 0f;
             double sumSq = 0.0;
@@ -269,38 +347,67 @@ public sealed class DualAudioEngine : IAudioEngine
             if (peak > Volatile.Read(ref _capturePeak)) Volatile.Write(ref _capturePeak, peak);
             Volatile.Write(ref _captureRms, stereoCount > 0 ? MathF.Sqrt((float)(sumSq / stereoCount)) : 0f);
         }
-
-        _branchA?.Write(span);
-        _branchB?.Write(span);
     }
 
-    private void HandleBranchStopped(string label, StoppedEventArgs args)
+    private void HandleBranchStopped(SlotEntry entry, StoppedEventArgs args)
     {
         if (args.Exception is not null && IsRunning)
-            DeviceLost?.Invoke(this, $"{label} disconnected: {args.Exception.Message}");
+            DeviceLost?.Invoke(this, $"Earpiece {entry.Label} disconnected: {args.Exception.Message}");
     }
 
     private void EmitTelemetry(object? state)
     {
         if (!IsRunning) return;
-        var branchA = _branchA;
-        var branchB = _branchB;
-        if (branchA is null && branchB is null) return;
+        var slots = Volatile.Read(ref _slots);
+        if (slots.Length == 0) return;
 
-        var capPeak = (_bypassBranchA || _bypassBranchB) ? Interlocked.Exchange(ref _capturePeak, 0f) : 0f;
-        var capRms = (_bypassBranchA || _bypassBranchB) ? Volatile.Read(ref _captureRms) : 0f;
+        var anyBypassed = false;
+        for (var i = 0; i < slots.Length; i++)
+            if (slots[i].IsBypassed) anyBypassed = true;
 
-        var addedLatency = _bufferLatencyMs + Math.Max(_delayAMs, _delayBMs);
+        var capPeak = anyBypassed ? Interlocked.Exchange(ref _capturePeak, 0f) : 0f;
+        var capRms = anyBypassed ? Volatile.Read(ref _captureRms) : 0f;
+
+        var slotStats = new AudioSlotTelemetry[slots.Length];
+        double maxDelay = 0;
+        for (var i = 0; i < slots.Length; i++)
+        {
+            var entry = slots[i];
+            if (entry.Branch is { } b)
+            {
+                slotStats[i] = new AudioSlotTelemetry(
+                    Peak: b.ConsumePeak(),
+                    Rms: b.ConsumeRms(),
+                    BufferFillPercent: b.RingBuffer.FillPercent,
+                    Dropouts: b.Dropouts,
+                    Backend: b.Backend);
+                if (_desiredDelayMs[i] > maxDelay) maxDelay = _desiredDelayMs[i];
+            }
+            else
+            {
+                slotStats[i] = new AudioSlotTelemetry(
+                    Peak: capPeak,
+                    Rms: capRms,
+                    BufferFillPercent: 100,
+                    Dropouts: 0,
+                    Backend: "Mirror");
+            }
+        }
+
+        var sA = slotStats[0];
+        var sB = slotStats.Length > 1 ? slotStats[1] : sA;
+
         TelemetryUpdated?.Invoke(this, new AudioTelemetry(
-            PeakA: branchA is not null ? branchA.ConsumePeak() : capPeak,
-            PeakB: branchB is not null ? branchB.ConsumePeak() : capPeak,
-            RmsA: branchA is not null ? branchA.ConsumeRms() : capRms,
-            RmsB: branchB is not null ? branchB.ConsumeRms() : capRms,
-            TotalAddedLatencyMs: addedLatency,
-            BufferFillPercentA: branchA?.RingBuffer.FillPercent ?? 0,
-            BufferFillPercentB: branchB?.RingBuffer.FillPercent ?? 0,
-            UnderrunsA: branchA?.Dropouts ?? 0,
-            UnderrunsB: branchB?.Dropouts ?? 0));
+            PeakA: sA.Peak,
+            PeakB: sB.Peak,
+            RmsA: sA.Rms,
+            RmsB: sB.Rms,
+            TotalAddedLatencyMs: _bufferLatencyMs + maxDelay,
+            BufferFillPercentA: sA.BufferFillPercent,
+            BufferFillPercentB: sB.BufferFillPercent,
+            UnderrunsA: sA.Dropouts,
+            UnderrunsB: sB.Dropouts,
+            Slots: slotStats));
     }
 
     private void StopInternal()
@@ -317,11 +424,10 @@ public sealed class DualAudioEngine : IAudioEngine
             _capture = null;
         }
 
-        _branchA?.Dispose();
-        _branchA = null;
-
-        _branchB?.Dispose();
-        _branchB = null;
+        var oldSlots = Volatile.Read(ref _slots);
+        Volatile.Write(ref _slots, []);
+        foreach (var slot in oldSlots)
+            slot.Branch?.Dispose();
 
         _enumerator?.Dispose();
         _enumerator = null;
@@ -335,6 +441,14 @@ public sealed class DualAudioEngine : IAudioEngine
         {
             StopInternal();
         }
+    }
+
+    private sealed class SlotEntry(string label, string deviceId, bool isBypassed, OutputBranch? branch)
+    {
+        public string Label { get; set; } = label;
+        public string DeviceId { get; } = deviceId;
+        public bool IsBypassed { get; } = isBypassed;
+        public OutputBranch? Branch { get; } = branch;
     }
 
     private sealed class OutputBranch : IDisposable
@@ -358,12 +472,11 @@ public sealed class DualAudioEngine : IAudioEngine
 
         public OutputBranch(string label, MMDevice device, int sourceSampleRate, int latencyMs)
         {
-            // Keep ~600 ms of safety headroom in the ring buffer
             var ringSamples = Math.Max(48000, sourceSampleRate * 2 * 600 / 1000);
             RingBuffer = new LockFreeRingBuffer(ringSamples);
             DelayLine = new DelayLineBuffer(sourceSampleRate, 2, maxDelayMs: 1500.0);
 
-            // Both earpieces hold the same reserve, so they stay in step with each other
+            // Every earpiece holds the same reserve so all 2–4 stay in step with each other
             _reader = new SteadyReader(RingBuffer, sourceSampleRate, Math.Max(MinReserveMs, latencyMs * ReserveShareOfLatency));
 
             _sampleProvider = new BranchSampleProvider(sourceSampleRate, _reader, DelayLine);
@@ -411,10 +524,7 @@ public sealed class DualAudioEngine : IAudioEngine
         public int Read(float[] buffer, int offset, int count)
         {
             if (Interlocked.Exchange(ref _mmcssRegistered, 1) == 0)
-            {
-                // Elevate WASAPI pull thread once for glitch-resistant scheduling
                 _mmcssScope = MmcssHelper.EnterProAudio();
-            }
 
             var span = buffer.AsSpan(offset, count);
             _reader.Read(span);

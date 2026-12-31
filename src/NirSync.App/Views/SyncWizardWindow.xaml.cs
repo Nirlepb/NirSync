@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Media;
 using NirSync.App.ViewModels;
 using NirSync.Audio;
 using NirSync.Core.Models;
@@ -22,6 +21,11 @@ public partial class SyncWizardWindow : Window
         MicCombo.SelectedItem = _mainVm.SelectedMicDevice;
         MicCombo.SelectionChanged += (_, _) => UpdateMicWarning();
         UpdateMicWarning();
+
+        var count = _mainVm.ActiveDeviceCount;
+        StatusDetail.Text = count == 2
+            ? "Keep the room quiet and hold Earpiece A next to the microphone. You'll be told when to switch to Earpiece B."
+            : $"Keep the room quiet and hold each of your {count} earpieces (A → {(count == 3 ? "C" : "D")}) close to the microphone when prompted.";
     }
 
     private void UpdateMicWarning()
@@ -45,11 +49,16 @@ public partial class SyncWizardWindow : Window
             return;
         }
 
-        if (_mainVm.SelectedDeviceA is not { } deviceA || _mainVm.SelectedDeviceB is not { } deviceB || MicCombo.SelectedItem is not AudioDeviceInfo mic)
+        var activeDevices = _mainVm.GetActiveDevices();
+        if (activeDevices.Any(d => d is null) || MicCombo.SelectedItem is not AudioDeviceInfo mic)
         {
-            ShowResult("Choose Earpiece A, Earpiece B and a microphone first.", "WarningBrush");
+            ShowResult("Choose a device for every active slot and a microphone first.", "WarningBrush");
             return;
         }
+
+        var deviceIds = activeDevices.Select(d => d!.Id).ToList();
+        var totalSteps = deviceIds.Count + 1;
+        string[] labels = ["A", "B", "C", "D"];
 
         _mainVm.SelectedMicDevice = mic;
         _running = true;
@@ -60,11 +69,10 @@ public partial class SyncWizardWindow : Window
         CancelBtn.IsEnabled = false;
         MicCombo.IsEnabled = false;
 
-        // Pause dual engine briefly if active so chirps play cleanly without system audio
         var wasRunning = false;
         try
         {
-            await _mainVm.EngineSwitch; // it may still be connecting
+            await _mainVm.EngineSwitch;
             wasRunning = _mainVm.IsRunning;
             if (wasRunning)
                 await _mainVm.ToggleEngineCommand.ExecuteAsync(null);
@@ -74,11 +82,12 @@ public partial class SyncWizardWindow : Window
             {
                 StageLabel.Text = p.Stage switch
                 {
-                    CalibrationStage.MeasuringNoise => "Step 1 of 3: listening to the room",
-                    CalibrationStage.MeasuringDeviceA => "Step 2 of 3: Earpiece A",
-                    CalibrationStage.MeasuringDeviceB => "Step 3 of 3: Earpiece B",
-                    CalibrationStage.Computing => "Working out the delay",
-                    CalibrationStage.Completed => "In sync",
+                    CalibrationStage.MeasuringNoise => $"Step 1 of {totalSteps}: listening to the room",
+                    CalibrationStage.MeasuringDevice => p.DeviceIndex >= 0 && p.DeviceIndex < labels.Length
+                        ? $"Step {p.DeviceIndex + 2} of {totalSteps}: Earpiece {labels[p.DeviceIndex]}"
+                        : "Measuring earpiece…",
+                    CalibrationStage.Computing => "Working out the delays",
+                    CalibrationStage.Completed => "All in sync",
                     CalibrationStage.Failed => "That didn't work",
                     _ => "Calibrating…"
                 };
@@ -88,9 +97,8 @@ public partial class SyncWizardWindow : Window
                     (p.LastSnrDb > 0 ? $", signal {p.LastSnrDb:F1} dB" : string.Empty);
             });
 
-            var result = await Task.Run(() => runner.RunCalibrationAsync(
-                deviceA.Id,
-                deviceB.Id,
+            var result = await Task.Run(() => runner.RunMultiCalibrationAsync(
+                deviceIds,
                 mic.Id,
                 trialsPerDevice: 4,
                 progress: progress,
@@ -98,11 +106,10 @@ public partial class SyncWizardWindow : Window
 
             if (result.Success)
             {
-                _mainVm.ApplySyncResult(result);
-                ShowResult(
-                    $"{result.Message}\n" +
-                    $"Arrival A: {result.ArrivalAMs:F1} ms (SNR {result.SnrADb:F1} dB, {result.ValidTrialsA} trials)  |  " +
-                    $"Arrival B: {result.ArrivalBMs:F1} ms (SNR {result.SnrBDb:F1} dB, {result.ValidTrialsB} trials)", "SuccessBrush");
+                _mainVm.ApplyMultiSyncResult(result);
+                var lines = result.Measurements
+                    .Select(m => $"{m.Label}: {m.ArrivalMs:F1} ms → +{m.DelayMs:F1} ms (SNR {m.SnrDb:F1} dB)");
+                ShowResult($"{result.Message}\n{string.Join("  |  ", lines)}", "SuccessBrush");
             }
             else
             {

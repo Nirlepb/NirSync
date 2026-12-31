@@ -17,6 +17,8 @@ public sealed class AppSettings
     public int ChirpTrials { get; set; } = 4;
     public bool MinimizeToTray { get; set; } = true;
     public bool PlayOpeningAnimation { get; set; } = true;
+    public int ActiveDeviceCount { get; set; } = 2;
+    public List<OutputSlotConfig> Slots { get; set; } = [];
 }
 
 /// <summary>
@@ -31,7 +33,8 @@ public readonly record struct AudioTelemetry(
     double BufferFillPercentA,
     double BufferFillPercentB,
     long UnderrunsA,
-    long UnderrunsB);
+    long UnderrunsB,
+    IReadOnlyList<AudioSlotTelemetry>? Slots = null);
 
 /// <summary>
 /// Stages reported by the guided auto-sync wizard.
@@ -42,6 +45,7 @@ public enum CalibrationStage
     MeasuringNoise,
     MeasuringDeviceA,
     MeasuringDeviceB,
+    MeasuringDevice,
     Computing,
     Completed,
     Failed,
@@ -53,4 +57,6 @@ public sealed record CalibrationProgress(
     string Message,
     double ProgressFraction,
     double AmbientNoiseDb = -90,
-    double LastSnrDb = 0);
+    double LastSnrDb = 0,
+    int DeviceIndex = -1,
+    int DeviceCount = 2);

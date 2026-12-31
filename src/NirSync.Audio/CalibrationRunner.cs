@@ -148,6 +148,138 @@ public sealed class CalibrationRunner : ISyncService
         }
     }
 
+    public async Task<MultiSyncResult> RunMultiCalibrationAsync(
+        IReadOnlyList<string> deviceIds,
+        string micDeviceId,
+        int trialsPerDevice = 4,
+        IProgress<CalibrationProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (deviceIds.Count < 2)
+            return MultiSyncResult.Failed("Please select at least 2 different output devices before calibrating.");
+
+        var distinct = new HashSet<string>(deviceIds, StringComparer.OrdinalIgnoreCase);
+        if (distinct.Count != deviceIds.Count)
+            return MultiSyncResult.Failed("Each earpiece slot must use a different output device.");
+
+        trialsPerDevice = Math.Clamp(trialsPerDevice, 2, 7);
+        string[] labels = ["A", "B", "C", "D"];
+        var count = deviceIds.Count;
+
+        using var enumerator = new MMDeviceEnumerator();
+        var outputs = new List<MMDevice>(count);
+        MMDevice mic;
+        try
+        {
+            foreach (var id in deviceIds)
+                outputs.Add(enumerator.GetDevice(id));
+            mic = enumerator.GetDevice(micDeviceId);
+        }
+        catch (Exception ex)
+        {
+            foreach (var d in outputs) d.Dispose();
+            return MultiSyncResult.Failed($"Could not open selected audio devices: {ex.Message}");
+        }
+
+        using (mic)
+        {
+            try
+            {
+                if (AudioDeviceClassifier.IsLikelyHandsFree(mic.FriendlyName) ||
+                    AudioDeviceClassifier.IsLikelyBluetooth(mic.FriendlyName))
+                {
+                    return MultiSyncResult.Failed(
+                        $"Selected mic '{mic.FriendlyName}' looks like a Bluetooth/HFP mic. " +
+                        "Please choose your laptop's built-in microphone.");
+                }
+
+                // 1. Noise floor check
+                progress?.Report(new CalibrationProgress(
+                    CalibrationStage.MeasuringNoise,
+                    "Checking room noise floor — stay quiet for a moment…",
+                    0.06,
+                    DeviceCount: count));
+
+                var ambientSamples = await RecordMonoAsync(mic, 500, cancellationToken).ConfigureAwait(false);
+                var ambientDb = DelayEstimator.ComputeRmsDb(ambientSamples.Samples);
+
+                // 2. Measure each earpiece sequentially
+                var allTrials = new List<IReadOnlyList<DelayEstimate>>(count);
+                var spanPerDevice = 0.84 / count;
+
+                for (var idx = 0; idx < count; idx++)
+                {
+                    var label = idx < labels.Length ? labels[idx] : $"{idx + 1}";
+                    var baseFrac = 0.10 + idx * spanPerDevice;
+
+                    if (idx > 0)
+                    {
+                        progress?.Report(new CalibrationProgress(
+                            CalibrationStage.MeasuringDevice,
+                            $"Great! Now hold Earpiece {label} near the laptop mic…",
+                            baseFrac,
+                            ambientDb,
+                            DeviceIndex: idx,
+                            DeviceCount: count));
+                        await Task.Delay(1800, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    var trials = new List<DelayEstimate>(trialsPerDevice);
+                    for (var t = 0; t < trialsPerDevice; t++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        progress?.Report(new CalibrationProgress(
+                            CalibrationStage.MeasuringDevice,
+                            $"Hold Earpiece {label} near laptop mic — chirp {t + 1}/{trialsPerDevice}…",
+                            baseFrac + spanPerDevice * (t / (double)trialsPerDevice),
+                            ambientDb,
+                            DeviceIndex: idx,
+                            DeviceCount: count));
+
+                        var est = await RunSingleChirpTrialAsync(outputs[idx], mic, cancellationToken).ConfigureAwait(false);
+                        trials.Add(est);
+
+                        progress?.Report(new CalibrationProgress(
+                            CalibrationStage.MeasuringDevice,
+                            $"Earpiece {label} chirp {t + 1}/{trialsPerDevice}: {est.DelayMs:F1} ms (SNR {est.SnrDb:F1} dB)",
+                            baseFrac + spanPerDevice * ((t + 1) / (double)trialsPerDevice),
+                            ambientDb,
+                            est.SnrDb,
+                            DeviceIndex: idx,
+                            DeviceCount: count));
+
+                        await Task.Delay(250, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    allTrials.Add(trials);
+                }
+
+                // 3. Compute delays relative to the slowest device
+                progress?.Report(new CalibrationProgress(
+                    CalibrationStage.Computing,
+                    "Calculating optimal delays…",
+                    0.96,
+                    ambientDb,
+                    DeviceCount: count));
+
+                var result = CalibrationMath.ComputeMultiSyncResult(allTrials, ambientDb, MinSnrDb);
+
+                progress?.Report(new CalibrationProgress(
+                    result.Success ? CalibrationStage.Completed : CalibrationStage.Failed,
+                    result.Message,
+                    1.0,
+                    ambientDb,
+                    DeviceCount: count));
+
+                return result;
+            }
+            finally
+            {
+                foreach (var d in outputs) d.Dispose();
+            }
+        }
+    }
+
     private static async Task<DelayEstimate> RunSingleChirpTrialAsync(
         MMDevice outputDevice,
         MMDevice micDevice,

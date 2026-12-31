@@ -89,4 +89,65 @@ public static class CalibrationMath
             ? sorted[mid]
             : 0.5 * (sorted[mid - 1] + sorted[mid]);
     }
+
+    /// <summary>
+    /// Computes compensation delays across 2 to 4 earpieces.
+    /// The slowest device plays at 0 ms; every faster device is delayed to match it.
+    /// </summary>
+    public static MultiSyncResult ComputeMultiSyncResult(
+        IReadOnlyList<IReadOnlyList<DelayEstimate>> perDeviceTrials,
+        double ambientNoiseDb,
+        double minSnrDb = DelayEstimator.DefaultMinSnrDb)
+    {
+        if (perDeviceTrials.Count < 2)
+            return MultiSyncResult.Failed("At least 2 devices are required to calibrate.", ambientNoiseDb);
+
+        string[] labels = ["A", "B", "C", "D"];
+        var arrivals = new List<(string Label, double ArrivalMs, double SnrDb, int Valid)>();
+        var missing = new List<string>();
+
+        for (var i = 0; i < perDeviceTrials.Count; i++)
+        {
+            var label = i < labels.Length ? labels[i] : $"{i + 1}";
+            var (medianMs, snrDb, valid) = AggregateTrials(perDeviceTrials[i], minSnrDb);
+            if (valid == 0)
+            {
+                missing.Add($"Earpiece {label}");
+            }
+            else
+            {
+                arrivals.Add((label, medianMs, snrDb, valid));
+            }
+        }
+
+        if (missing.Count > 0)
+        {
+            return MultiSyncResult.Failed(
+                $"Could not detect chirp on {string.Join(", ", missing)}. Hold each closer to the laptop mic and retry.",
+                ambientNoiseDb);
+        }
+
+        var slowest = arrivals.Max(a => a.ArrivalMs);
+        var measurements = arrivals
+            .Select(a => new DeviceSyncMeasurement(
+                Label: a.Label,
+                ArrivalMs: Math.Round(a.ArrivalMs, 2),
+                DelayMs: Math.Round(Math.Max(0.0, slowest - a.ArrivalMs), 2),
+                SnrDb: Math.Round(a.SnrDb, 1),
+                ValidTrials: a.Valid))
+            .ToList();
+
+        var spread = measurements.Max(m => m.ArrivalMs) - measurements.Min(m => m.ArrivalMs);
+        var msg = spread < 1.5
+            ? $"All {measurements.Count} earpieces are already in sync (within {spread:F1} ms)."
+            : $"Synced {measurements.Count} earpieces! Spread before sync: {spread:F1} ms.";
+
+        return new MultiSyncResult
+        {
+            Success = true,
+            Measurements = measurements,
+            AmbientNoiseDb = Math.Round(ambientNoiseDb, 1),
+            Message = msg
+        };
+    }
 }

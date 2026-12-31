@@ -27,8 +27,8 @@
         <DockPanel>
             <TextBlock Text="1" Style="{StaticResource Number}"/>
             <StackPanel>
-                <TextBlock Text="Connect both earpieces" Style="{StaticResource Heading}"/>
-                <TextBlock Style="{StaticResource Detail}" Text="Pair your two devices in Windows settings, then pick one as Earpiece A (blue) and the other as Earpiece B (orange). Always choose stereo entries and skip call mode (HFP)."/>
+                <TextBlock Text="Pick 2, 3, or 4 devices" Style="{StaticResource Heading}"/>
+                <TextBlock Style="{StaticResource Detail}" Text="Use the 2 | 3 | 4 toggle in the top bar anytime — even while audio is playing. Pair your devices in Windows settings, choose stereo entries, and skip call mode (HFP)."/>
             </StackPanel>
         </DockPanel>
         <DockPanel>

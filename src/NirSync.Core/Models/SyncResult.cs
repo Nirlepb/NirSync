@@ -40,3 +40,38 @@ public sealed record SyncResult
         Message = message
     };
 }
+
+/// <summary>
+/// Per-device measurement inside a multi-device (2–4 output) calibration run.
+/// </summary>
+public sealed record DeviceSyncMeasurement(
+    string Label,
+    double ArrivalMs,
+    double DelayMs,
+    double SnrDb,
+    int ValidTrials);
+
+/// <summary>
+/// Output of a multi-device auto-sync calibration (2–4 earpieces).
+/// The slowest device plays at 0 ms; every faster device is delayed to match it.
+/// </summary>
+public sealed record MultiSyncResult
+{
+    public required bool Success { get; init; }
+    public required IReadOnlyList<DeviceSyncMeasurement> Measurements { get; init; }
+    public required double AmbientNoiseDb { get; init; }
+    public required string Message { get; init; }
+    public DateTime TimestampUtc { get; init; } = DateTime.UtcNow;
+
+    public double MaxSpreadMs => Measurements.Count < 2
+        ? 0
+        : Measurements.Max(m => m.ArrivalMs) - Measurements.Min(m => m.ArrivalMs);
+
+    public static MultiSyncResult Failed(string message, double ambientNoiseDb = -90) => new()
+    {
+        Success = false,
+        Measurements = [],
+        AmbientNoiseDb = ambientNoiseDb,
+        Message = message
+    };
+}

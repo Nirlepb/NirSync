@@ -33,9 +33,10 @@ public partial class MainWindow : Window
 
     private void OnOpenSyncWizardClick(object sender, RoutedEventArgs e)
     {
-        if (_viewModel.SelectedDeviceA is null || _viewModel.SelectedDeviceB is null)
+        var active = _viewModel.GetActiveDevices();
+        if (active.Any(d => d is null))
         {
-            _viewModel.ShowWarning("Choose Earpiece A and Earpiece B before running Auto-Sync.");
+            _viewModel.ShowWarning("Choose a device for every active earpiece slot before running Auto-Sync.");
             return;
         }
 

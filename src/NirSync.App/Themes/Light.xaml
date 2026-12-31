@@ -27,8 +27,12 @@
     <SolidColorBrush x:Key="KnobBrush" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="EarABrush" Color="#0068D6"/>
     <SolidColorBrush x:Key="EarBBrush" Color="#B85400"/>
+    <SolidColorBrush x:Key="EarCBrush" Color="#1B7A36"/>
+    <SolidColorBrush x:Key="EarDBrush" Color="#6D28D9"/>
     <SolidColorBrush x:Key="EarAFillBrush" Color="#4D0A84FF"/>
     <SolidColorBrush x:Key="EarBFillBrush" Color="#59FF9500"/>
+    <SolidColorBrush x:Key="EarCFillBrush" Color="#4D16A34A"/>
+    <SolidColorBrush x:Key="EarDFillBrush" Color="#4D7C3AED"/>
     <SolidColorBrush x:Key="ActionBrush" Color="#0071E3"/>
     <SolidColorBrush x:Key="SuccessBrush" Color="#1B7A36"/>
     <SolidColorBrush x:Key="WarningBrush" Color="#9A4B00"/>
