@@ -28,13 +28,7 @@
 ## Video Tutorial
 
 <div align="center">
-  <a href="https://github.com/Nirlepb/NirSync/raw/main/docs/NirSync-Tutorial.mp4">
-    <img src="docs/NirSync-Tutorial-Thumb.png" alt="Watch the NirSync 2-minute Tutorial Video" width="760" />
-  </a>
-  <p>
-    <strong>▶ <a href="docs/NirSync-Tutorial.mp4">Watch Tutorial Video (1080p MP4 with English Subtitles)</a></strong>
-    • <a href="docs/NirSync-Tutorial.srt">Download Subtitles (.srt)</a>
-  </p>
+  <img src="docs/NirSync-Tutorial.gif" alt="NirSync Tutorial Walkthrough — Install, Connect, Match Source, Sync & Save" width="780" />
 </div>
 
 ---
