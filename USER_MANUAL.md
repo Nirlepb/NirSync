@@ -186,3 +186,33 @@ NirSync.Probe.exe
 | **Auto-Sync fails to detect chirps** | Turn both earpieces' volume up slightly, move them closer to the laptop mic (2–5 cm), reduce room noise, and ensure the **built-in laptop mic** is selected. |
 | **Sync slowly drifts apart after 20–40 min** | Two Bluetooth earbuds have slightly different internal clocks (typical `5–50 ppm`). Nudge by `±1 ms` or re-run **Auto-Sync**. |
 | **App fails to start / unexpected error** | Check the automatic crash log at `%LocalAppData%\NirSync\crash.log` and attach it to a GitHub Issue along with **Settings → Copy diagnostic report**. |
+
+---
+
+## 11. Linux Setup (PipeWire / PulseAudio)
+
+1. Download **`NirSync-Linux-x64.tar.gz`** from the [Releases page](https://github.com/Nirlepb/NirSync/releases/latest).
+2. Install `pactl` (one-time):
+   - **Ubuntu / Debian / Mint / Pop!_OS:** `sudo apt install pipewire-pulse pulseaudio-utils pavucontrol`
+   - **Fedora:** `sudo dnf install pipewire-pulseaudio pulseaudio-utils pavucontrol`
+   - **Arch / Manjaro:** `sudo pacman -S pipewire-pulse libpulse pavucontrol`
+3. Extract and launch:
+   ```bash
+   tar -xzf NirSync-Linux-x64.tar.gz
+   cd linux-x64
+   chmod +x NirSync
+   ./NirSync
+   ```
+4. Pair 2–4 earpieces (pick `48 kHz` stereo **A2DP** entries, avoid **HFP/HSP**), click **Refresh**, choose **`2 | 3 | 4`**, and press **Start Sync**. NirSync creates a virtual **`NirSync_Combined`** output and restores your default output automatically when you stop.
+
+---
+
+## 12. macOS Setup (CoreAudio)
+
+1. Download **`NirSync-osx-arm64.zip`** (Apple Silicon M1–M4) or **`NirSync-osx-x64.zip`** (Intel Mac) from the [Releases page](https://github.com/Nirlepb/NirSync/releases/latest).
+2. Unzip and move **`NirSync.app`** to `/Applications`. *(First launch: right-click → **Open** if Gatekeeper prompts.)*
+3. *(Optional, recommended for 1-click switching):*
+   ```bash
+   brew install switchaudio-osx blackhole-2ch
+   ```
+4. Click **Open Audio MIDI Setup** inside NirSync → click **`+`** → **Create Multi-Output Device**, tick your 2–4 earpieces (enable **Drift Correction** on secondary devices), then select your devices and press **Start Sync**.

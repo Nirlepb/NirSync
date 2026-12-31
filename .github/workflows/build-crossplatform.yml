@@ -1,11 +1,22 @@
-name: Build Linux & macOS (Avalonia)
+name: Build Linux & macOS (NirSync)
 
 on:
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  release:
+    types: [ published ]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub Release tag to attach Linux & macOS binaries to (e.g. v0.7.0)"
+        required: false
+        default: "v0.7.0"
+        type: string
+
+permissions:
+  contents: write
 
 jobs:
   test-crossplatform:
@@ -40,14 +51,23 @@ jobs:
       - name: Publish Linux x64 (self-contained)
         run: dotnet publish src/NirSync.CrossPlatform/NirSync.CrossPlatform.csproj -c Release -r linux-x64 --self-contained true -o out/linux-x64
 
-      - name: Package tar.gz
-        run: tar -czf NirSync-Linux-x64.tar.gz -C out linux-x64
+      - name: Set executable permission & package tar.gz
+        run: |
+          chmod +x out/linux-x64/NirSync
+          tar -czf NirSync-Linux-x64.tar.gz -C out linux-x64
 
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v4
         with:
           name: NirSync-Linux-x64
           path: NirSync-Linux-x64.tar.gz
+
+      - name: Attach to GitHub Release
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+        run: gh release upload "$TAG" NirSync-Linux-x64.tar.gz --clobber
 
   publish-macos:
     needs: test-crossplatform
@@ -67,11 +87,45 @@ jobs:
       - name: Publish macOS (${{ matrix.rid }}, self-contained)
         run: dotnet publish src/NirSync.CrossPlatform/NirSync.CrossPlatform.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o out/NirSync.app/Contents/MacOS
 
-      - name: Package zip
-        run: zip -r NirSync-${{ matrix.rid }}.zip out/NirSync.app
+      - name: Create Info.plist & package zip
+        run: |
+          chmod +x out/NirSync.app/Contents/MacOS/NirSync
+          cat > out/NirSync.app/Contents/Info.plist <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key>
+            <string>NirSync</string>
+            <key>CFBundleDisplayName</key>
+            <string>NirSync</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.nirlepb.nirsync</string>
+            <key>CFBundleVersion</key>
+            <string>0.7.0</string>
+            <key>CFBundleShortVersionString</key>
+            <string>0.7.0</string>
+            <key>CFBundleExecutable</key>
+            <string>NirSync</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>NSHighResolutionCapable</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+          cd out
+          zip -r ../NirSync-${{ matrix.rid }}.zip NirSync.app
 
       - name: Upload macOS Artifact
         uses: actions/upload-artifact@v4
         with:
           name: NirSync-${{ matrix.rid }}
           path: NirSync-${{ matrix.rid }}.zip
+
+      - name: Attach to GitHub Release
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+        run: gh release upload "$TAG" NirSync-${{ matrix.rid }}.zip --clobber
